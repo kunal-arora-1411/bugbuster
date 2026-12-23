@@ -45,7 +45,7 @@ sudo cpupower frequency-set -g performance    # not available on every cloud VM;
 **Get the branch.**
 
 ```bash
-git clone https://github.com/kunal-arora-1411/Debuginator.git bugbuster
+git clone https://github.com/kunal-arora-1411/BugBuster.git bugbuster
 cd bugbuster
 git checkout feat/storm-benchmark
 ```
