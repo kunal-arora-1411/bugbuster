@@ -106,9 +106,10 @@ def test_flask(start):
 
 
 @pytest.fixture(scope="module")
-def django_urls() -> None:
+def django_urls() -> Iterator[None]:
     import django
     from django.conf import settings
+    from django.test import override_settings
     from django.urls import path
 
     def index(request: Any) -> None:
@@ -117,16 +118,12 @@ def django_urls() -> None:
     async def async_index(request: Any) -> None:
         raise ValueError("async django broke")
 
-    settings.configure(
-        ALLOWED_HOSTS=["*"],
-        ROOT_URLCONF=type(
-            "urls",
-            (),
-            {"urlpatterns": [path("", index), path("async", async_index)]},
-        ),
-        SECRET_KEY="test",
-    )
-    django.setup()
+    if not settings.configured:  # once per process, whichever test is first
+        settings.configure(ALLOWED_HOSTS=["*"], SECRET_KEY="test")
+        django.setup()
+    urls = type("urls", (), {"urlpatterns": [path("", index), path("async", async_index)]})
+    with override_settings(ROOT_URLCONF=urls):
+        yield
 
 
 def test_django(start, django_urls):

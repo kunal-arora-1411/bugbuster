@@ -1,7 +1,8 @@
 # BugBuster SDK for Python
 
 Reports your app's errors, and its logs if you like, to [BugBuster](https://github.com/kunal-arora-1411/Debuginator/blob/main/README.md). One call covers FastAPI, Django, Flask,
-Celery and plain scripts, with no adapter to install for each.
+Celery and plain scripts, with no adapter to install for each. Add a middleware, and it follows
+each request too.
 
 - **Python 3.10 or newer.** No dependencies.
 - Uses the same backend, Agent, dashboard and email alerts as the Node SDK.
@@ -102,6 +103,70 @@ bugbuster.init(project="orders-api", capture_logs=True)
   change that, for example with `logging.basicConfig(level="INFO")`.
 - **Think about privacy first:** log lines can hold your users' data. See the next section.
 
+## Following requests
+
+Add the middleware for your framework, and each error and log line from a request carries the
+request's trace id, so the dashboard can show everything one request did. Errors are also counted
+by route, such as `GET /orders/{order_id}`, which the dashboard shows as the issue's endpoints.
+
+| Framework | Add |
+|---|---|
+| FastAPI, Starlette | `app.add_middleware(bugbuster.ASGIMiddleware)` |
+| Flask | `app.wsgi_app = bugbuster.WSGIMiddleware(app.wsgi_app)` |
+| Django | `"bugbuster.DjangoMiddleware"`, first in `MIDDLEWARE`. Works under WSGI and ASGI. |
+| Any other ASGI or WSGI app | `app = bugbuster.ASGIMiddleware(app)`, or `bugbuster.WSGIMiddleware(app)` |
+
+The middleware does nothing until `init` turns reporting on, so the order of the two does not
+matter. Your app's responses are not changed, except for the header described below.
+
+- **An error that escapes your app** is reported, then raised again for the server to answer as
+  it always does.
+- **A 5xx response with no error reported**, such as one your code returns itself, is reported as
+  `HandledHttpError:GET:/orders/{order_id}`, one issue per method and route.
+- **A request from another service** that sends a [`traceparent`](https://www.w3.org/TR/trace-context/)
+  header keeps that service's trace id, so the two services' errors and lines are found together.
+  An `X-Request-Id` header is used the same way.
+
+### Request logs
+
+To also send a log line per request, `GET /orders/42 200 12.5ms`, with its method, path, route,
+status and duration:
+
+```python
+bugbuster.init(project="orders-api", log_requests=True, ignore_paths=["/healthz"])
+```
+
+Requests answered with 4xx are logged as warnings, and 5xx as errors. The part of a URL after the
+`?` is never sent. If you also set `capture_logs`, its level applies to these lines too.
+
+On a busy service, group them instead, the way errors are:
+
+```python
+bugbuster.init(project="orders-api", log_requests="group")
+```
+
+Every 5 seconds, each route then sends how many requests it had, their status codes and how long
+they took, which the dashboard turns into percentiles. Only some requests keep their own line:
+every one that failed (a 5xx, or one that reported an error), every one slower than
+`slow_request_ms` (1 second by default), and the first, last and three slowest of each route.
+
+### Between services
+
+When one of your services calls another, pass the request's trace on, so the other service's
+errors and lines join this request's:
+
+```python
+response = httpx.get(url, headers=bugbuster.trace_headers())
+bugbuster.note_downstream_response(response)
+```
+
+`note_downstream_response` takes a response from httpx, requests, aiohttp or urllib (for urllib,
+the `HTTPError` it raises for a 5xx). When the other service failed, its middleware named its
+error in an `X-BB-Cause` header, and this tells BugBuster that the errors this request reports
+afterwards were caused by it. The dashboard then shows the issue as caused by the other service's.
+The header goes only to callers that sent a `traceparent`, so browsers never see it; turn it off
+with `cause_header=False`.
+
 ## Privacy
 
 Emails, card numbers, API keys, bearer tokens, and passwords in URLs are hidden before anything is
@@ -139,8 +204,12 @@ bugbuster.init(project="clinic-api", before_send=before_send)
 | `ignore_loggers` | none | Logger names to ignore, such as `["celery.beat"]` |
 | `in_app_include` | none | Your own packages, such as `["orders"]`, if you install your app with `pip install`. See below. |
 | `in_app_exclude` | none | Packages inside your app that are not your code, such as a copied-in library |
-| `include_messages` | `True` | `False` leaves out every error message and log line |
+| `include_messages` | `True` | `False` leaves out every error message and log line, request lines included |
 | `before_send` | none | Change or drop each error before it is sent |
+| `log_requests` | `False` | With the [middleware](#following-requests), `True` sends a line per request, and `"group"` counts per route |
+| `ignore_paths` | none | Paths left out of request logs, such as `["/healthz"]` |
+| `slow_request_ms` | `1000` | With `log_requests="group"`, requests at least this slow keep their line |
+| `cause_header` | `True` | Name the error in an `X-BB-Cause` header on a 5xx answered to another traced service |
 | `listen` | `True` | `False` reports only what you capture yourself |
 | `agent_socket_path` | `/var/run/bugbuster/agent.sock` | Where the BugBuster Agent listens, if there is one |
 | `debug` | `False` | Print the SDK's own problems to stderr |
@@ -155,7 +224,8 @@ does, and `init` says why on stderr.
 
 There are two more functions. `bugbuster.flush()` sends everything now, for serverless functions;
 it waits at most 2 seconds, or `flush(timeout=...)`. `bugbuster.shutdown()` does the same and stops,
-which happens by itself when your app exits.
+which happens by itself when your app exits. `trace_headers()` and `note_downstream_response()` are
+described in [Between services](#between-services).
 
 ## What it costs your app
 
@@ -165,6 +235,11 @@ each if you send them; they go out every second, or at once when 512 KB is waiti
 capped at 8 MB for errors, past which new ones are counted together as one issue, and at 4 MB for
 log lines, past which they are dropped and counted. If BugBuster is down, both are dropped and
 counted.
+
+The middleware adds about 4 microseconds to each request on your app's thread. With
+`log_requests`, the finished request is handed to the background thread, which builds its line
+there, at 10 to 20 microseconds a line, or counts it in its route, at about 1 microsecond. At most
+100,000 finished requests wait for it; past that, they are dropped and counted.
 
 ## Good to know
 
@@ -182,8 +257,20 @@ counted.
 - **Other ASGI servers:** the SDK sends what is left when Uvicorn stops, alone or under Gunicorn.
   Hypercorn, Granian and Daphne are not covered yet, so errors from the last seconds before they
   stop may be lost. Call `bugbuster.flush()` from your app's shutdown handler to send them.
-- **Not built yet:** linking errors and log lines to requests (URL, trace id), and root-cause links
-  between services.
+- **`X-BB-Cause` and FastAPI:** Starlette answers an error that nothing handled from outside the
+  middleware you add with `add_middleware`, where the header cannot be added. To send it for those
+  errors too, wrap the whole app instead: `app = bugbuster.ASGIMiddleware(app)`, after adding
+  your routes.
+- **Uvicorn's own access log:** with `capture_logs` and `log_requests` both on, each request is
+  logged twice. Pass `ignore_loggers=["uvicorn.access"]` to keep only BugBuster's line, which has
+  the route and the trace id.
+- **Not followed:** WebSocket connections, and threads that your code starts during a request
+  (asyncio tasks are). Loguru with `enqueue=True` logs from its own thread, so its lines carry no
+  trace id.
+- **Not instrumented:** HTTP clients. Pass `trace_headers()` to each call yourself.
+- **Routes:** FastAPI does not record a route for what is mounted without its own routes, such as
+  `StaticFiles`; those requests are counted under `<unmatched>`, like those that match no route.
+  Under Django, a request's duration ends when the view returns, before a streamed body is sent.
 
 ## Working on the SDK
 
@@ -200,6 +287,8 @@ The tests for forking, Uvicorn, Gunicorn and Celery do not run on Windows; CI ru
 | File | Job |
 |---|---|
 | `client.py` | The public functions, and the client that ties the rest together |
+| `middleware.py`, `context.py` | Follow each request, and pass its trace on to other services |
+| `routes.py` | Request logs: a line per request, or counted per route |
 | `listeners/` | Where errors and log lines come from: `logging`, Loguru, and errors nothing catches |
 | `stack.py` | Reads tracebacks and calculates fingerprints |
 | `grouping.py` | Counts repeats of the same error |
