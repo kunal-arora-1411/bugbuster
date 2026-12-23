@@ -1,0 +1,16 @@
+# The image builds everything itself (bench/docker/Dockerfile): nothing built on the host goes in.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/coverage
+.git
+.pnpm-store
+.vercel
+.env
+.env.*
+bench/docker/.versions
+bench/docker/results
+**/__pycache__
+**/.venv
+**/.pytest_cache
+bench/overhead/go/overhead-service

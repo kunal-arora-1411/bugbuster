@@ -134,10 +134,11 @@ export class Collector {
     }
   }
 
-  async start(): Promise<void> {
-    await new Promise<void>((resolve) => this.server.listen(0, "127.0.0.1", resolve));
-    const { port } = this.server.address() as { port: number };
-    this.url = `http://127.0.0.1:${port}`;
+  /** Listens on `port` (0: any free one) at `host`; bench/docker listens on 0.0.0.0. */
+  async start(port = 0, host = "127.0.0.1"): Promise<void> {
+    await new Promise<void>((resolve) => this.server.listen(port, host, resolve));
+    const address = this.server.address() as { port: number };
+    this.url = `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${address.port}`;
   }
 
   /** Returns everything counted since the last call, and starts counting afresh. */

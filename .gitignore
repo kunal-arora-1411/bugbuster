@@ -13,3 +13,9 @@ coverage/
 .env*
 .vs/
 __pycache__/
+# bench/docker: the starting code's source (made by run.sh) and its results
+bench/docker/.versions/
+bench/docker/results/
+bench/docker/profiles/
+# bench/overhead/go: the service, when built outside Docker
+bench/overhead/go/overhead-service

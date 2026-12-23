@@ -1,0 +1,4 @@
+# OpenTelemetry for the Python overhead service (service.py). BugBuster is installed from this
+# checkout (sdks/python), not from PyPI: the benchmark measures this code.
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1

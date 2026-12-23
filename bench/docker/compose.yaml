@@ -1,0 +1,60 @@
+# The overhead benchmark in four containers, each on its own cores (see README.md):
+#   app       the service under test, started fresh for every run by supervisor.mjs
+#   agent     the BugBuster Agent, likewise; shares the Agent's socket with app through a volume
+#   collector the stand-in backend (bench/storm's collector)
+#   loadgen   the load generator and runner (bench/overhead/run.mjs --docker)
+# Cores and memory are set by the environment (defaults sized for an 8-core budget); run.sh
+# passes them through. `cpuset`, not `cpus`: a CPU quota throttles in slices, which would show up
+# as latency that is not the app's.
+name: bugbuster-bench
+
+x-common: &common
+  image: bugbuster-bench
+  init: true
+
+services:
+  app:
+    <<: *common
+    build:
+      context: ../..
+      dockerfile: bench/docker/Dockerfile
+      additional_contexts:
+        start: ./.versions/start
+      # Builds download packages: the host's network resolves names as the host does. (A VM whose
+      # only nameserver is IPv6 left the build sandbox unable to resolve the npm registry.)
+      network: host
+    command: ["node", "/opt/v/now/bench/docker/supervisor.mjs"]
+    cpuset: "${APP_CPUS:-2,3}"
+    mem_limit: 512m
+    volumes: ["agent-sock:/run/bugbuster"]
+
+  agent:
+    <<: *common
+    command: ["node", "/opt/v/now/bench/docker/supervisor.mjs"]
+    cpuset: "${AGENT_CPUS:-4}"
+    mem_limit: 256m
+    volumes: ["agent-sock:/run/bugbuster"]
+
+  collector:
+    <<: *common
+    command: ["node", "/opt/v/now/bench/docker/collector-server.mjs"]
+    cpuset: "${COLLECTOR_CPUS:-5}"
+    mem_limit: 512m
+
+  loadgen:
+    <<: *common
+    profiles: ["run"] # started only by `docker compose run`
+    cpuset: "${LOADGEN_CPUS:-6,7}"
+    mem_limit: 512m
+    depends_on: [app, agent, collector]
+    environment:
+      APP_CPUS: "${APP_CPUS:-2,3}"
+      AGENT_CPUS: "${AGENT_CPUS:-4}"
+      COLLECTOR_CPUS: "${COLLECTOR_CPUS:-5}"
+      LOADGEN_CPUS: "${LOADGEN_CPUS:-6,7}"
+      VERSION_START: "${VERSION_START:-}"
+      VERSION_NOW: "${VERSION_NOW:-}"
+    volumes: ["./results:/results"]
+
+volumes:
+  agent-sock: {}

@@ -20,6 +20,7 @@
  *                since /__reset, final flush included, then exits
  */
 import http from "node:http";
+import { pathToFileURL } from "node:url";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 
 const [mode = "none", collectorUrl = "", agentSocket = "", failEveryArg = "0", kindsArg = "1"] =
@@ -31,7 +32,13 @@ let client;
 let bb;
 let otel;
 if (mode.startsWith("bugbuster")) {
-  const sdk = await import("../../packages/sdk-node/dist/index.js");
+  // BENCH_SDK: another build of the SDK to test (bench/docker runs the starting code and the
+  // current code side by side); by default, this repo's.
+  const sdk = await import(
+    process.env.BENCH_SDK
+      ? pathToFileURL(process.env.BENCH_SDK).href
+      : "../../packages/sdk-node/dist/index.js"
+  );
   client = sdk.init({
     project: "orders-api",
     apiKey: "sk_bench",
@@ -190,6 +197,7 @@ function control(req, res) {
         loopP99Ms: loopDelay.percentile(99) / 1e6,
         loopMaxMs: loopDelay.max / 1e6,
         peakRssMb: Math.max(peakRss, process.memoryUsage().rss) / 2 ** 20,
+        runtime: `Node ${process.versions.node}`,
       });
       server.close();
       setTimeout(() => process.exit(0), 50);
@@ -208,6 +216,7 @@ const server = http.createServer((req, res) => {
   else handleOrder(req, res);
 });
 server.keepAliveTimeout = 60_000;
-server.listen(0, "127.0.0.1", () => {
+// BENCH_HOST=0.0.0.0 when the load comes from another container (bench/docker).
+server.listen(0, process.env.BENCH_HOST ?? "127.0.0.1", () => {
   console.log(JSON.stringify({ port: server.address().port }));
 });

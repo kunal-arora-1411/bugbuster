@@ -1,0 +1,17 @@
+# Add to compose.yaml to profile every service and Agent process the supervisors start:
+#   docker compose -f compose.yaml -f compose.profile.yaml up -d app agent collector
+# Profiles (V8 .cpuprofile, 200 µs sampling) land in bench/docker/profiles/. The supervisor
+# script is mounted from the checkout, so this needs no rebuild of the image.
+services:
+  app:
+    environment:
+      BENCH_PROFILE_DIR: /profiles
+    volumes:
+      - "./profiles:/profiles"
+      - "./supervisor.mjs:/opt/v/now/bench/docker/supervisor.mjs:ro"
+  agent:
+    environment:
+      BENCH_PROFILE_DIR: /profiles
+    volumes:
+      - "./profiles:/profiles"
+      - "./supervisor.mjs:/opt/v/now/bench/docker/supervisor.mjs:ro"
