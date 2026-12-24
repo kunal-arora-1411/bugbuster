@@ -128,7 +128,8 @@ described below.
 - **A 5xx response with no error reported**, such as one your code returns itself, is reported as
   `HandledHttpError:GET:/orders/{order_id}`, one issue per method and route. A
   `capture_message` does not count as the error. For a path that answers 5xx on purpose, such as
-  a health check, list it in `ignore_paths`, and its 5xx responses are not reported.
+  a health check, list it in `ignore_paths`, and its 5xx responses are not reported. An error
+  that escapes your app is still reported, on those paths too.
 - **A request from another service** that sends a [`traceparent`](https://www.w3.org/TR/trace-context/)
   header keeps that service's trace id, so the two services' errors and lines are found together.
   An `X-Request-Id` header is used the same way.
@@ -214,7 +215,7 @@ bugbuster.init(project="clinic-api", before_send=before_send)
 | `include_messages` | `True` | `False` leaves out every error message and log line, request lines included |
 | `before_send` | none | Change or drop each error before it is sent |
 | `log_requests` | `False` | With the [middleware](#following-requests), `True` sends a line per request, and `"group"` counts per route |
-| `ignore_paths` | none | Paths left out of request logs, and whose 5xx responses are not reported as errors, such as `["/healthz"]` |
+| `ignore_paths` | none | Paths left out of request logs, and whose 5xx responses are not reported as errors, such as `["/healthz"]`. An error that escapes the app is still reported. |
 | `slow_request_ms` | `1000` | With `log_requests="group"`, requests at least this slow keep their line |
 | `cause_header` | `True` | Name the error in an `X-BB-Cause` header on a 5xx answered to a caller that sent a `traceparent` |
 | `listen` | `True` | `False` reports only what you capture yourself |
