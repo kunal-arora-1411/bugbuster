@@ -40,10 +40,13 @@ def parse_level(capture_logs: bool | str) -> int | None:
 class LogLine:
     timestamp: float
     level: int
-    logger: str
+    logger: str | None  # None for the SDK's own request lines
     message: str
     fields: dict[str, Any]
     fields_chars: int = 0  # about how many characters the fields take, from copying them
+    # The trace id and span id of the request it was logged in, if any.
+    trace: tuple[str, str] | None = None
+    redacted: bool = False  # made by the SDK with private data already taken out
 
     @property
     def approx_bytes(self) -> int:
@@ -81,8 +84,15 @@ class LogBuffer:
 
 
 def redact_line(line: LogLine) -> LogLine:
+    if line.redacted:
+        return line
     message = _redact_value(line.message)[:MAX_LOG_MESSAGE_CHARS]
     return replace(line, message=message, fields=_redact_value(line.fields))
+
+
+def redact_text(text: str) -> str:
+    """What redact_line does to each piece of text in a line."""
+    return redact(_QUERY_RE.sub("?[redacted]", text))
 
 
 def _redact_value(value: Any) -> Any:

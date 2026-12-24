@@ -14,12 +14,14 @@ import random
 import sys
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from traceback import TracebackException
 from urllib.parse import urlsplit
 
-from bugbuster import wire
+from bugbuster import context, wire
+from bugbuster.context import UNMATCHED_ROUTE, RequestContext
 from bugbuster.fields import copy_fields_sized
 from bugbuster.formatting import MAX_MESSAGE_CHARS, BeforeSend, format_example
 from bugbuster.grouping import DropCounts, Example, Group, GroupTable
@@ -28,7 +30,15 @@ from bugbuster.listeners import Logged, Uninstall, error_being_handled
 from bugbuster.listeners import loguru as loguru_listener
 from bugbuster.listeners import stdlib as stdlib_listener
 from bugbuster.listeners import uncaught as uncaught_listener
-from bugbuster.logs import MAX_LOG_MESSAGE_CHARS, LogBuffer, LogLine, parse_level, redact_line
+from bugbuster.logs import (
+    MAX_LOG_MESSAGE_CHARS,
+    LogBuffer,
+    LogLine,
+    parse_level,
+    redact_line,
+    redact_text,
+)
+from bugbuster.routes import DEFAULT_SLOW_REQUEST_MS, RouteTable, request_line, status_level
 from bugbuster.stack import (
     MAX_FRAMES,
     Frame,
@@ -64,8 +74,17 @@ MESSAGE_TYPE = "Message"
 # How long the same error object counts as the same failure. Long enough for an app and then its
 # framework to log it; not forever, because an app may raise one object again and again.
 SAME_FAILURE_SECONDS = 60.0
+# Finished requests waiting for the background thread, with `log_requests`. Past the first number
+# it is woken at once; past the second, requests are dropped and counted.
+REQUESTS_WAKE_AT = 10_000
+MAX_WAITING_REQUESTS = 100_000
 
 _CAPTURED_MARK = "__bugbuster_captured_at__"
+# Where a 5xx that nothing reported is said to come from. Fixed, as in the Node SDK, so that the
+# same failing route is one issue whatever the SDK's version.
+_RESPOND_FRAME = Frame("respond", "bugbuster/middleware", 1, in_app=True)
+# The default of a `request` argument: the request being handled now, if any.
+_NOT_GIVEN: RequestContext | None = RequestContext("", "", None, "", "", None, None, 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +96,13 @@ class Options:
     include_messages: bool = True
     before_send: BeforeSend | None = None
     debug: bool = False
+    # Request logs, for requests the middleware sees: None, "line" for a line per request, or
+    # "group" for counts per route with lines only for some requests.
+    log_requests: str | None = None
+    request_lines: bool = True  # False: no lines, only the counts per route
+    ignore_paths: frozenset[str] = frozenset()
+    slow_request_ms: float = DEFAULT_SLOW_REQUEST_MS
+    cause_header: bool = True
 
 
 class Client:
@@ -92,6 +118,9 @@ class Client:
         """Everything that must not be shared with a parent process. See `after_fork`."""
         self._table = GroupTable(MAX_BUFFER_BYTES)
         self._logs = LogBuffer(MAX_LOG_BUFFER_BYTES)
+        # Finished requests, appended by the app's threads and taken by the background thread.
+        self._requests: deque[RequestContext] = deque()
+        self._routes = RouteTable()
         self._thread: threading.Thread | None = None
         self._thread_lock = threading.Lock()
         self._flush_lock = threading.Lock()
@@ -125,8 +154,13 @@ class Client:
 
     # -- Capturing. Runs on the app's own threads, so it must be quick and must never raise. --
 
-    def capture_exception(self, error: BaseException, caller: Frame | None = None) -> None:
-        self._capture(error, frame=caller)
+    def capture_exception(
+        self,
+        error: BaseException,
+        caller: Frame | None = None,
+        request: RequestContext | None = _NOT_GIVEN,
+    ) -> None:
+        self._capture(error, frame=caller, request=request)
 
     def capture_message(self, message: str, caller: Frame | None = None) -> None:
         self._capture(None, frame=caller, get_message=lambda: message)
@@ -160,14 +194,27 @@ class Client:
         frame: Frame | None,
         get_message: Callable[[], str] | None = None,
         logger: str | None = None,
+        error_type: str | None = None,
+        request: RequestContext | None = _NOT_GIVEN,
     ) -> None:
         if is_capturing() or self._stopping.is_set():
             return
         try:
             with capturing():
+                if request is _NOT_GIVEN:
+                    request = context.current.get()
+                if request is not None:
+                    # Before anything can skip it: whatever happens to it, the request reported it.
+                    request.captured = True
                 if error is not None and not _mark_captured(error):
                     return
-                if random.random() >= self._sample_rate:
+                # The request's first error is fingerprinted even if it is sampled out, so the
+                # X-BB-Cause header names it and not a HandledHttpError that is never sent.
+                first_error = (
+                    request is not None and error is not None and request.fingerprint is None
+                )
+                sampled_out = random.random() >= self._sample_rate
+                if sampled_out and not first_error:
                     self._table.add_drops(DropCounts(sampled_out=1))
                     return
 
@@ -175,8 +222,20 @@ class Client:
                 frames = frames_of_error(error) if error is not None else []
                 if not frames and frame is not None:
                     frames = [frame]
-                error_type = _type_name(error) if error is not None else MESSAGE_TYPE
+                if error_type is None:
+                    error_type = _type_name(error) if error is not None else MESSAGE_TYPE
                 fingerprint = compute_fingerprint(error_type, frames, self._options.service.name)
+                if first_error and request is not None:
+                    request.fingerprint = fingerprint
+                if sampled_out:
+                    self._table.add_drops(DropCounts(sampled_out=1))
+                    return
+                endpoint = cause = None
+                trace = None
+                if request is not None:
+                    endpoint = request.endpoint()
+                    cause = request.downstream_cause  # now: a later failure did not cause this
+                    trace = (request.trace_id, request.span_id, request.parent_span_id)
 
                 def make_example() -> Example:
                     text = get_message()[:MAX_MESSAGE_CHARS] if get_message is not None else ""
@@ -188,9 +247,11 @@ class Client:
                         traceback=None if error is None else _summarize(error),
                         logger=logger,
                         log_message=text,
+                        trace=trace,
+                        caused_by=cause,
                     )
 
-                self._table.record(fingerprint, make_example)
+                self._table.record(fingerprint, make_example, endpoint, cause)
                 self._ensure_thread()
         except Exception as problem:
             self._debug(f"could not capture an error: {problem!r}")
@@ -210,6 +271,7 @@ class Client:
                     error = logged.error
                     fields = {**fields, "error": f"{_type_name(error)}: {_message_of(error)}"}
                 copied, chars = copy_fields_sized(fields) if fields else ({}, 0)
+                request = context.current.get()
                 line = LogLine(
                     timestamp=logged.timestamp,
                     level=logged.level,
@@ -217,6 +279,7 @@ class Client:
                     message=logged.get_message()[:MAX_LOG_MESSAGE_CHARS],
                     fields=copied,
                     fields_chars=chars,
+                    trace=None if request is None else (request.trace_id, request.span_id),
                 )
                 if not self._logs.add(line):
                     self._table.add_drops(DropCounts(buffer_full=1))
@@ -225,6 +288,76 @@ class Client:
                     self._wake.set()  # a batch is waiting: send it now rather than lose lines
         except Exception as problem:
             self._debug(f"could not capture a log line: {problem!r}")
+
+    def finish_request(self, request: RequestContext, status: int) -> None:
+        """Called by the middleware once a request's response has been sent. Runs on the app's
+        thread, for every request, so it only takes note: the rest waits for the background."""
+        try:
+            ended_ns = request.ended_ns or time.perf_counter_ns()
+            request.status = status
+            request.duration_ms = (ended_ns - request.started_ns + 50_000) // 100_000 / 10
+            request.timestamp = time.time()
+            request.matched_route()
+            request.route_of = request.source = None  # the request's objects can go now
+            options = self._options
+            ignored = request.path in options.ignore_paths
+            # A 5xx that no error was reported for. Not a message: that is not the failure.
+            if status >= 500 and request.fingerprint is None and not ignored:
+                self._capture_unreported(request)
+            if options.log_requests is None or ignored:
+                return
+            if self._stopping.is_set():
+                return
+            waiting = self._requests
+            if len(waiting) >= MAX_WAITING_REQUESTS:
+                self._table.add_drops(DropCounts(buffer_full=1))
+                return
+            waiting.append(request)
+            self._ensure_thread()
+            if len(waiting) == REQUESTS_WAKE_AT:
+                self._wake.set()
+        except Exception as problem:
+            self._debug(f"could not record a request: {problem!r}")
+
+    def _capture_unreported(self, request: RequestContext) -> None:
+        """A 5xx response that nothing reported an error for, as the Node SDK does: an app may
+        answer 500 without raising or logging anything. Grouped by method and route."""
+        route = request.route or UNMATCHED_ROUTE
+        message = f"HTTP {request.status}: {request.method} {route}"
+        self._capture(
+            None,
+            frame=_RESPOND_FRAME,
+            get_message=lambda: message,
+            error_type=f"HandledHttpError:{request.method}:{route}",
+            request=request,
+        )
+
+    def answering_5xx(self, request: RequestContext, handling: BaseException | None) -> None:
+        """Called by the middleware as a 5xx response starts. A 5xx sent from an `except` block,
+        as Starlette sends one for an HTTPException or an exception handler's answer, is about
+        that error: it is reported now, if the request has reported no error of its own, whoever
+        the caller is, so the same failure is always the same issue. Not on an ignored path,
+        such as a health check that answers 503 on purpose."""
+        if (
+            request.fingerprint is None
+            and isinstance(handling, Exception)
+            and request.path not in self._options.ignore_paths
+        ):
+            self.capture_exception(handling, request=request)
+
+    def cause_of(self, request: RequestContext) -> str | None:
+        """What an X-BB-Cause response header names for a request answered with a 5xx: the first
+        error it reported, else the 5xx itself, as finish_request will report it. None if no
+        header should be sent: only a caller that sent a traceparent is told."""
+        if not self._options.cause_header or request.parent_span_id is None:
+            return None
+        if request.fingerprint is not None:
+            return request.fingerprint
+        if request.path in self._options.ignore_paths:
+            return None  # its 5xx is not reported, so there is no issue to name
+        route = request.matched_route() or UNMATCHED_ROUTE
+        error_type = f"HandledHttpError:{request.method}:{route}"
+        return compute_fingerprint(error_type, [_RESPOND_FRAME], self._options.service.name)
 
     # -- Sending. Runs on the background thread. --
 
@@ -247,7 +380,7 @@ class Client:
         errors_due = time.monotonic() + FLUSH_INTERVAL_SECONDS
         while not stopping.is_set():
             wait = errors_due - time.monotonic()
-            if self._options.log_level is not None:
+            if self._options.log_level is not None or self._options.log_requests is not None:
                 wait = min(wait, LOG_FLUSH_INTERVAL_SECONDS)
             wake.wait(max(wait, 0.0))
             wake.clear()
@@ -307,8 +440,17 @@ class Client:
             records = [
                 record for group in groups if (record := self._build_record(group)) is not None
             ]
+        lines = self._logs.drain()
+        if self._options.log_requests is not None:
+            self._take_requests(lines)
+            if not logs_only and self._options.log_requests == "group":
+                routes, examples = self._routes.drain(time.time())
+                service = self._options.service
+                records += [wire.build_route_record(route, service) for route in routes]
+                for request, kept in examples:
+                    self._add_request_line(lines, request, kept)
         # Errors go first: they matter more, and an app that is exiting may not wait for the rest.
-        for line in self._logs.drain():
+        for line in lines:
             # One at a time, so that a strange one (a date in the year 50,000) loses nothing else.
             try:
                 sequence = next(self._log_sequence)
@@ -347,6 +489,43 @@ class Client:
                 self._paused_until = now + directives.retry_after_seconds
                 for fingerprint in directives.suppressed_fingerprints:
                     self._suppressed_until[fingerprint] = now + SUPPRESSION_SECONDS
+
+    def _take_requests(self, lines: list[LogLine]) -> None:
+        """The requests that have finished: each one's line, or counted in its route."""
+        options = self._options
+        waiting = self._requests
+        grouped = options.log_requests == "group"
+        for _ in range(len(waiting)):  # not those that finish meanwhile, or this might not end
+            request = waiting.popleft()
+            if not grouped:
+                self._add_request_line(lines, request, None)
+                continue
+            # Every failed and every slow request keeps its line; the rest are only counted, and
+            # a few of them become the route's examples.
+            failed = request.status >= 500 or request.captured
+            logged = failed or request.duration_ms >= options.slow_request_ms
+            if logged:
+                self._add_request_line(lines, request, "error" if failed else "slow")
+            self._routes.record(request, logged)
+
+    def _add_request_line(
+        self, lines: list[LogLine], request: RequestContext, kept: str | None
+    ) -> None:
+        options = self._options
+        if not options.request_lines:
+            return
+        level = status_level(request.status)
+        if options.log_level is not None and level < options.log_level:
+            return
+        if self._log_sample_rate < 1 and random.random() >= self._log_sample_rate:
+            self._table.add_drops(DropCounts(sampled_out=1))
+            return
+        # Redacted here rather than as a whole line, which would cost several times as much.
+        path = redact_text(request.path)[: MAX_LOG_MESSAGE_CHARS // 2]
+        level, message, fields = request_line(request, path, kept)
+        trace = (request.trace_id, request.span_id)
+        line = LogLine(request.timestamp, level, None, message, fields, trace=trace, redacted=True)
+        lines.append(line)
 
     def _build_record(self, group: Group) -> wire.Record | None:
         """None if the app's before_send says not to send it."""
@@ -440,6 +619,10 @@ def init(
     in_app_exclude: Iterable[str] = (),
     include_messages: bool = True,
     before_send: BeforeSend | None = None,
+    log_requests: bool | str = False,
+    ignore_paths: Iterable[str] = (),
+    slow_request_ms: float = DEFAULT_SLOW_REQUEST_MS,
+    cause_header: bool = True,
     agent_socket_path: str = DEFAULT_AGENT_SOCKET,
     debug: bool = False,
 ) -> bool:
@@ -465,6 +648,15 @@ def init(
         contain private data. Error types and tracebacks (without messages) are still sent.
     before_send: called with each error as a dict before it is sent. Return it, changed or not,
         or return None to not send it. Not called for log lines.
+    log_requests: for apps with the middleware (bugbuster.ASGIMiddleware, WSGIMiddleware or
+        DjangoMiddleware), also send request logs. True sends a line per request:
+        "GET /orders/42 200 12.5ms". "group" sends, per route and per 5 seconds, a count, the
+        status codes and a latency histogram, with lines only for the requests that failed or
+        were slow, and a few examples per route.
+    ignore_paths: paths whose requests are left out of request logs, such as "/healthz".
+    slow_request_ms: with log_requests="group", requests at least this slow keep their line.
+    cause_header: on a 5xx answered to another traced service, name the error in an X-BB-Cause
+        response header, so that the caller's errors are linked to it.
     agent_socket_path: where the BugBuster Agent listens, if there is one on this machine.
     debug: print the SDK's own problems, such as a wrong API key, to stderr.
     """
@@ -490,6 +682,19 @@ def init(
         if log_level is not None and not include_messages:
             print("bugbuster: not sending logs, because include_messages is off", file=sys.stderr)
             log_level = None
+        request_logs = _request_logs(log_requests)
+        if request_logs is not None and not include_messages:
+            print(
+                "bugbuster: not sending request log lines, because include_messages is off",
+                file=sys.stderr,
+            )
+            if request_logs == "line":
+                request_logs = None  # nothing would be left to send
+        if isinstance(ignore_paths, str):
+            ignore_paths = [ignore_paths]
+        slow_ms = float(slow_request_ms)
+        if not slow_ms >= 0:
+            raise ValueError("slow_request_ms must be a number of milliseconds")
 
         service = wire.Service(
             name=project.strip() or "unnamed",
@@ -504,6 +709,11 @@ def init(
             include_messages=include_messages,
             before_send=before_send,
             debug=debug,
+            log_requests=request_logs,
+            request_lines=include_messages,
+            ignore_paths=frozenset(str(path) for path in ignore_paths),
+            slow_request_ms=slow_ms,
+            cause_header=bool(cause_header),
         )
         client = Client(options, transport)
         if listen:
@@ -554,6 +764,16 @@ def _setting(value: str | None, variable: str) -> str | None:
     """An argument, or else an environment variable. Blank counts as not set."""
     text = (value if value is not None else os.environ.get(variable, "")).strip()
     return text or None
+
+
+def _request_logs(log_requests: bool | str) -> str | None:
+    if log_requests is False:
+        return None
+    if log_requests is True:
+        return "line"
+    if log_requests == "group":
+        return "group"
+    raise ValueError('log_requests must be True, False or "group"')
 
 
 def _module_names(names: Iterable[str], option: str) -> tuple[str, ...]:

@@ -13,6 +13,7 @@ from bugbuster import wire
 from bugbuster.grouping import DropCounts, Example, Group
 from bugbuster.logs import LogLine
 from bugbuster.redact import redact
+from bugbuster.routes import RouteDelta
 from bugbuster.stack import Frame, compute_fingerprint
 
 SAMPLE = CONTRACT / "python.ndjson"
@@ -74,8 +75,50 @@ def build_sample() -> bytes:
         )
         for sequence, level in enumerate((10, 20, 30, 40))
     ]
+    records += build_request_sample(service, frame, summary, text)
     drops = wire.encode(wire.drops_item(DropCounts(2, 3, 4, 5)))
     return b"".join(record.data for record in records) + drops
+
+
+def build_request_sample(
+    service: wire.Service, frame: Frame, summary: TracebackException, text: wire.EventText
+) -> list[wire.Record]:
+    """What the middleware adds: errors and lines from a request, and request logs."""
+    trace = ("4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7", "b7ad6b7169203331")
+    in_request = Example(1765447203.5, "ValueError", "it broke", frame, summary, trace=trace)
+    in_request.caused_by = "fp_1111111111111111"
+    group = Group("fp_2222222222222222", in_request, is_new=False, count=2)
+    group.endpoints = {"GET /orders/{order_id}": 2}
+    group.causes = {"fp_1111111111111111": 2}
+    error = wire.build_record(group, text, service, sent_at=1765447205.0, with_example=True)
+    request_trace = (trace[0], trace[1])
+    line = LogLine(1765447203.5, 20, "app.orders", "order placed", {}, trace=request_trace)
+    fields = {"method": "GET", "path": "/orders/42", "status": 500, "durationMs": 12.5}
+    request_line = LogLine(
+        1765447203.6,
+        40,
+        None,
+        "GET /orders/42 500 12.5ms",
+        {**fields, "route": "/orders/{order_id}", "kept": "error"},
+        trace=request_trace,
+    )
+    route = RouteDelta(
+        method="GET",
+        route="/orders/{order_id}",
+        window_start=1765447200.25,
+        window_end=1765447205.0,
+        count=3,
+        status_counts={"200": 2, "500": 1},
+        buckets={"8": 2, "15": 1},
+        sum_ms=21.25,
+        max_ms=12.5,
+    )
+    return [
+        error,
+        wire.build_log_record(line, 4, service),
+        wire.build_log_record(request_line, 5, service),
+        wire.build_route_record(route, service),
+    ]
 
 
 @pytest.mark.parametrize("line", build_sample().splitlines(), ids=lambda line: line[:40].decode())

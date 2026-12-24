@@ -21,6 +21,10 @@ OVERFLOW_FINGERPRINT = "__coarsened__"
 # Rough memory cost of one example, beyond its text. Only has to be good enough for the cap.
 BASE_EXAMPLE_BYTES = 2048
 BYTES_PER_FRAME = 512
+# Endpoints and causes counted per error per window, as MAX_CAUSES_PER_DELTA in packages/types.
+# Past it, new ones are not counted: the error still is.
+MAX_ENDPOINTS_PER_GROUP = 100
+MAX_CAUSES_PER_GROUP = 16
 
 
 @dataclass(slots=True)
@@ -37,6 +41,10 @@ class Example:
     # The logger it was reported through and what that log line said, if it was logged.
     logger: str | None = None
     log_message: str | None = None
+    # The request it happened in: trace id, span id and the caller's span id, if any.
+    trace: tuple[str, str, str | None] | None = None
+    # The issue another service failed with earlier in that request (its X-BB-Cause).
+    caused_by: str | None = None
 
     @property
     def approx_bytes(self) -> int:
@@ -56,6 +64,29 @@ class Group:
     example: Example
     is_new: bool  # this process has not seen this error before
     count: int = 1
+    # Occurrences per endpoint ("GET /orders/{order_id}") and per cause, for those in a request.
+    endpoints: dict[str, int] | None = None
+    causes: dict[str, int] | None = None
+
+    def count_one(self, endpoint: str | None, cause: str | None) -> None:
+        self.count += 1
+        self.note(endpoint, cause)
+
+    def note(self, endpoint: str | None, cause: str | None) -> None:
+        if endpoint is not None:
+            self.endpoints = _count_in(self.endpoints, endpoint, MAX_ENDPOINTS_PER_GROUP)
+        if cause is not None and cause != self.fingerprint:
+            self.causes = _count_in(self.causes, cause, MAX_CAUSES_PER_GROUP)
+
+
+def _count_in(counts: dict[str, int] | None, key: str, limit: int) -> dict[str, int]:
+    if counts is None:
+        return {key: 1}
+    if key in counts:
+        counts[key] += 1
+    elif len(counts) < limit:
+        counts[key] = 1
+    return counts
 
 
 @dataclass(slots=True)
@@ -91,8 +122,15 @@ class GroupTable:
     # Held only to update the fields above, never during I/O.
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def record(self, fingerprint: str, make_example: Callable[[], Example]) -> None:
-        if self._count_repeat(fingerprint):
+    def record(
+        self,
+        fingerprint: str,
+        make_example: Callable[[], Example],
+        endpoint: str | None = None,
+        cause: str | None = None,
+    ) -> None:
+        """`endpoint` and `cause`: those of the request it happened in, if any."""
+        if self._count_repeat(fingerprint, endpoint, cause):
             return
 
         # Built outside the lock: it calls the error's own __str__, which is the app's code.
@@ -102,7 +140,7 @@ class GroupTable:
         with self._lock:
             group = self._find_group(fingerprint)
             if group is not None:  # another thread got here first
-                group.count += 1
+                group.count_one(endpoint, cause)
                 return
             if self._used_bytes + size > self.max_bytes:
                 fingerprint = OVERFLOW_FINGERPRINT
@@ -110,18 +148,20 @@ class GroupTable:
             if len(self._seen) >= MAX_SEEN_FINGERPRINTS:
                 self._seen.clear()
             self._seen.add(fingerprint)
-            self._groups[fingerprint] = Group(fingerprint, example, is_new)
+            group = Group(fingerprint, example, is_new)
+            group.note(endpoint, cause)
+            self._groups[fingerprint] = group
             self._used_bytes += size
             self._drops.buffer_high_water_bytes = max(
                 self._drops.buffer_high_water_bytes, self._used_bytes
             )
 
-    def _count_repeat(self, fingerprint: str) -> bool:
+    def _count_repeat(self, fingerprint: str, endpoint: str | None, cause: str | None) -> bool:
         with self._lock:
             group = self._find_group(fingerprint)
             if group is None:
                 return False
-            group.count += 1
+            group.count_one(endpoint, cause)
             return True
 
     def _find_group(self, fingerprint: str) -> Group | None:

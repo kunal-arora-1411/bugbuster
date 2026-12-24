@@ -16,6 +16,7 @@ from typing import Any
 
 from bugbuster.grouping import DropCounts, Group
 from bugbuster.logs import LogLine
+from bugbuster.routes import RouteDelta
 
 # From the priority ladder in packages/types/src/envelope.ts.
 PRIORITY_DEBUG_LOG = 0
@@ -70,13 +71,15 @@ def _count_item(group: Group, service: Service, sent_at: float, event_id: str | 
         "windowEnd": format_timestamp(sent_at),
         "count": group.count,
         "userIds": [],
-        "endpointCounts": {},
+        "endpointCounts": dict(group.endpoints or {}),
         "durationSamplesMs": [],
         "service": service.name,
         "exemplars": [event_id] if event_id else [],
     }
     if service.release:
         payload["release"] = service.release
+    if group.causes:
+        payload["causedBy"] = dict(group.causes)
     return {
         "type": "fold",
         "priority": PRIORITY_NEW_ERROR if group.is_new else PRIORITY_COUNT,
@@ -88,25 +91,36 @@ def _example_item(group: Group, text: EventText, service: Service, event_id: str
     """One full occurrence of an error (an "exemplar" in packages/types/src/event.ts)."""
     example = group.example
     source = example.source
+    trace: Item
+    if example.trace is not None:
+        trace_id, span_id, parent_span_id = example.trace
+        trace = {"traceId": trace_id, "spanId": span_id}
+        if parent_span_id is not None:
+            trace["parentSpanId"] = parent_span_id
+    else:
+        # Required, so random for an error that happened outside a request.
+        trace = {"traceId": uuid.uuid4().hex, "spanId": uuid.uuid4().hex[:16]}
+    payload: Item = {
+        "eventId": event_id,
+        "fingerprint": group.fingerprint,
+        "exemplarRole": "first",
+        "timestamp": format_timestamp(example.timestamp),
+        "type": "message" if example.traceback is None else "exception",
+        "trace": trace,
+        "service": _service(service),
+        "source": {"function": source.function, "file": source.file, "line": source.line},
+        "error": {
+            "type": text.error_type,
+            "message": text.message,
+            "stacktrace": text.stacktrace,
+        },
+    }
+    if example.caused_by is not None and example.caused_by != group.fingerprint:
+        payload["causedBy"] = example.caused_by
     return {
         "type": "exemplar",
         "priority": PRIORITY_NEW_ERROR if group.is_new else PRIORITY_EXAMPLE,
-        "payload": {
-            "eventId": event_id,
-            "fingerprint": group.fingerprint,
-            "exemplarRole": "first",
-            "timestamp": format_timestamp(example.timestamp),
-            "type": "message" if example.traceback is None else "exception",
-            # Required. Random until the SDK follows requests across services.
-            "trace": {"traceId": uuid.uuid4().hex, "spanId": uuid.uuid4().hex[:16]},
-            "service": _service(service),
-            "source": {"function": source.function, "file": source.file, "line": source.line},
-            "error": {
-                "type": text.error_type,
-                "message": text.message,
-                "stacktrace": text.stacktrace,
-            },
-        },
+        "payload": payload,
     }
 
 
@@ -120,19 +134,40 @@ def _service(service: Service) -> Item:
 
 def build_log_record(line: LogLine, sequence: int, service: Service) -> Record:
     level, priority = _log_level(line.level)
+    payload: Item = {
+        "logId": _log_id(line.timestamp, sequence),
+        "timestamp": format_timestamp(line.timestamp),
+        "level": level,
+        "message": line.message,
+        "fields": line.fields if line.logger is None else {**line.fields, "logger": line.logger},
+    }
+    if line.trace is not None:
+        payload["trace"] = {"traceId": line.trace[0], "spanId": line.trace[1]}
+    payload["service"] = _service(service)
+    item = {"type": "log", "priority": priority, "payload": payload}
+    return Record(encode(item), count=1)
+
+
+def build_route_record(route: RouteDelta, service: Service) -> Record:
+    """A route's requests in one window (a "route delta" in packages/types/src/route.ts).
+
+    Counts nothing towards what is reported lost if it cannot be sent, as in the Node SDK, which
+    counts only log lines and errors."""
     item = {
-        "type": "log",
-        "priority": priority,
+        "type": "route",
+        "priority": PRIORITY_COUNT,
         "payload": {
-            "logId": _log_id(line.timestamp, sequence),
-            "timestamp": format_timestamp(line.timestamp),
-            "level": level,
-            "message": line.message,
-            "fields": {**line.fields, "logger": line.logger},
             "service": _service(service),
+            "method": route.method,
+            "route": route.route,
+            "windowStart": format_timestamp(route.window_start),
+            "windowEnd": format_timestamp(route.window_end),
+            "count": route.count,
+            "statusCounts": route.status_counts,
+            "latency": {"buckets": route.buckets, "sumMs": route.sum_ms, "maxMs": route.max_ms},
         },
     }
-    return Record(encode(item), count=1)
+    return Record(encode(item), count=0)
 
 
 def _log_level(level: int) -> tuple[str, int]:

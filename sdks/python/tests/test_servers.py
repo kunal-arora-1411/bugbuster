@@ -139,6 +139,80 @@ def test_behind_the_agent(tmp_path: Path, command: list[str]):
     assert example["source"]["function"] == "index"
 
 
+REQUESTS_APP = """
+import bugbuster
+from fastapi import FastAPI
+
+bugbuster.init(project="served", agent_socket_path="/none", log_requests="group")
+app = FastAPI()
+app.add_middleware(bugbuster.ASGIMiddleware)
+
+@app.get("/orders/{order_id}")
+def order(order_id: int):
+    if order_id == 0:
+        raise ValueError("no such order")
+    return {"order": order_id}
+"""
+
+FLASK_REQUESTS_APP = """
+import bugbuster
+from flask import Flask
+
+bugbuster.init(project="served", agent_socket_path="/none", log_requests="group")
+app = Flask(__name__)
+app.wsgi_app = bugbuster.WSGIMiddleware(app.wsgi_app)
+
+@app.get("/orders/<int:order_id>")
+def order(order_id):
+    if order_id == 0:
+        raise ValueError("no such order")
+    return {"order": order_id}
+"""
+
+
+def ask(port: int, path: str) -> int:
+    """The status of a page, once the server is up."""
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}") as response:
+                return int(response.status)
+        except urllib.error.HTTPError as error:
+            return error.code
+        except OSError:
+            time.sleep(0.1)
+    raise AssertionError("the server did not start")
+
+
+@pytest.mark.parametrize(
+    ("app", "command", "route"),
+    [
+        pytest.param(REQUESTS_APP, UVICORN, "/orders/{order_id}", id="uvicorn"),
+        pytest.param(REQUESTS_APP, GUNICORN_UVICORN, "/orders/{order_id}", id="gunicorn-uvicorn"),
+        pytest.param(FLASK_REQUESTS_APP, GUNICORN, "/orders/<int:order_id>", id="gunicorn"),
+    ],
+)
+def test_grouped_request_logs(tmp_path: Path, app: str, command: list[str], route: str):
+    (tmp_path / "served.py").write_text(app)
+    port = free_port()
+    with running_receiver() as receiver:
+        with running(served(command, port), tmp_path, receiver.url):
+            assert [ask(port, f"/orders/{number}") for number in (1, 2, 3, 0)] == [200] * 3 + [500]
+        routes = receiver.payloads("route")
+        [example] = receiver.payloads("exemplar")
+        [count] = receiver.payloads("fold")
+        lines = receiver.payloads("log")
+
+    # The two workers may have shared the requests between them.
+    assert {(item["method"], item["route"]) for item in routes} == {("GET", route)}
+    assert sum(item["count"] for item in routes) == 4
+    assert example["error"]["message"] == "no such order"
+    assert count["endpointCounts"] == {f"GET {route}": 1}
+    [failed] = [line for line in lines if line["fields"].get("kept") == "error"]
+    assert failed["fields"]["status"] == 500
+    assert failed["trace"]["traceId"] == example["trace"]["traceId"]
+
+
 JOBS = """
 import bugbuster
 from celery import Celery
