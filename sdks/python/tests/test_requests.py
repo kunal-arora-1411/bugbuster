@@ -65,12 +65,13 @@ def request_lines(sent: FakeTransport) -> list[dict[str, Any]]:
     return [line for line in sent.logs if "logger" not in line["fields"]]
 
 
-def fastapi_app() -> Any:
-    from fastapi import FastAPI
+def fastapi_app(middleware: bool = True) -> Any:
+    from fastapi import FastAPI, HTTPException
     from fastapi.responses import JSONResponse
 
     app = FastAPI()
-    app.add_middleware(bugbuster.ASGIMiddleware)
+    if middleware:
+        app.add_middleware(bugbuster.ASGIMiddleware)
 
     @app.get("/orders/{order_id}")
     async def order(order_id: int) -> dict[str, int]:
@@ -97,6 +98,20 @@ def fastapi_app() -> Any:
     @app.get("/answers-500")
     async def answers_500() -> JSONResponse:
         return JSONResponse({"error": "sorry"}, status_code=503)
+
+    @app.get("/unavailable")
+    async def unavailable() -> None:
+        raise HTTPException(503, "down for maintenance")
+
+    @app.get("/message-then-error")
+    async def message_then_error() -> None:
+        bugbuster.capture_message("retrying payment")
+        raise ValueError("payment failed")
+
+    @app.get("/message-then-500")
+    async def message_then_500() -> JSONResponse:
+        bugbuster.capture_message("retrying payment")
+        return JSONResponse({"error": "sorry"}, status_code=500)
 
     return app
 
@@ -199,6 +214,96 @@ class TestASGI:
             _, headers = get(f"{url}/answers-500", {"traceparent": TRACEPARENT})
             wait_for(sent, lambda sent: bool(sent.counts))
         assert headers["X-BB-Cause"] == sent.counts[0]["fingerprint"]
+
+    def test_one_failure_is_one_issue_whoever_calls(self, start):
+        """An HTTPException is answered from inside Starlette's `except` block: it is reported,
+        traced caller or not, so both requests are the same issue."""
+        sent = start()
+        with served(fastapi_app()) as url:
+            assert get(f"{url}/unavailable")[0] == 503
+            _, headers = get(f"{url}/unavailable", {"traceparent": TRACEPARENT})
+            wait_for(sent, lambda sent: sum(count["count"] for count in sent.counts) == 2)
+        [count] = sent.counts
+        assert count["count"] == 2
+        assert headers["X-BB-Cause"] == count["fingerprint"]
+        assert {example["error"]["type"] for example in sent.examples} == {
+            "fastapi.exceptions.HTTPException"
+        }
+
+    def test_names_the_error_not_an_earlier_message(self, start):
+        sent = start()
+        # Wrapped, so the header can be added to the 500 for an error nothing handled.
+        with served(bugbuster.ASGIMiddleware(fastapi_app(middleware=False))) as url:
+            _, headers = get(f"{url}/message-then-error", {"traceparent": TRACEPARENT})
+            wait_for(sent, lambda sent: len(sent.counts) == 2)
+        types = {example["error"]["type"]: example for example in sent.examples}
+        assert set(types) == {"Message", "ValueError"}
+        assert headers["X-BB-Cause"] == types["ValueError"]["fingerprint"]
+
+    def test_a_message_does_not_explain_a_5xx(self, start):
+        """A message is not the failure: the 5xx is still reported, and the header names it."""
+        sent = start()
+        with served(fastapi_app()) as url:
+            _, headers = get(f"{url}/message-then-500", {"traceparent": TRACEPARENT})
+            wait_for(sent, lambda sent: len(sent.counts) == 2)
+        types = {example["error"]["type"]: example for example in sent.examples}
+        handled = "HandledHttpError:GET:/message-then-500"
+        assert set(types) == {"Message", handled}
+        assert headers["X-BB-Cause"] == types[handled]["fingerprint"]
+
+    def test_names_a_sampled_out_error(self, start):
+        """With the backend's error sample rate at 0, the header still names the request's own
+        error, the issue other occurrences are sent as, not a HandledHttpError never sent."""
+        sent = start()
+        with served(fastapi_app()) as url:
+            client_module._client._sample_rate = 0.0  # as the backend's directive sets it
+            _, dropped = get(f"{url}/logged", {"traceparent": TRACEPARENT})
+            client_module._client._sample_rate = 1.0
+            _, kept = get(f"{url}/logged", {"traceparent": TRACEPARENT})
+            wait_for(sent, lambda sent: bool(sent.counts))
+            time.sleep(0.1)
+            bugbuster.flush()
+        assert [example["error"]["type"] for example in sent.examples] == ["KeyError"]
+        assert dropped["X-BB-Cause"] == kept["X-BB-Cause"] == sent.counts[0]["fingerprint"]
+
+    def test_an_ignored_path_reports_no_5xx(self, start):
+        """A health check that answers 503 on purpose."""
+        sent = start(ignore_paths=["/answers-500", "/unavailable"])
+        with served(fastapi_app()) as url:
+            _, headers = get(f"{url}/answers-500", {"traceparent": TRACEPARENT})
+            get(f"{url}/unavailable")
+            get(f"{url}/orders/0")
+            wait_for(sent, lambda sent: bool(sent.examples))
+            time.sleep(0.1)
+            bugbuster.flush()
+        assert [example["error"]["type"] for example in sent.examples] == ["ValueError"]
+        assert "X-BB-Cause" not in headers
+
+    def test_background_tasks_are_not_the_requests_time(self, start):
+        """Starlette runs a response's background task after sending it, before the app returns:
+        the client waited only for the response."""
+        from starlette.applications import Starlette
+        from starlette.background import BackgroundTask
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+
+        ran = []
+
+        async def send_email() -> None:
+            await asyncio.sleep(0.5)
+            ran.append(True)
+
+        async def order(request: Any) -> JSONResponse:
+            return JSONResponse({"queued": True}, background=BackgroundTask(send_email))
+
+        app = bugbuster.ASGIMiddleware(Starlette(routes=[Route("/orders", order)]))
+        sent = start(log_requests=True)
+        with served(app) as url:
+            get(f"{url}/orders")
+            wait_for(sent, lambda sent: bool(request_lines(sent)))
+        assert ran  # the line is handed over once the app returns, after the task
+        [line] = request_lines(sent)
+        assert line["fields"]["durationMs"] < 400
 
     def test_no_cause_header_when_turned_off(self, start):
         start(cause_header=False)
@@ -536,6 +641,34 @@ class TestWSGI:
         [line] = request_lines(sent)
         assert line["fields"]["status"] == 500
         assert example["trace"]["traceId"] == line["trace"]["traceId"]
+
+    def test_one_failure_is_one_issue_whoever_calls(self, start):
+        """A WSGI app that answers a 503 from inside its `except` block."""
+        from wsgiref.util import setup_testing_defaults
+
+        def app(environ: dict[str, Any], start_response: Any) -> list[bytes]:
+            try:
+                raise ConnectionError("database is down")
+            except ConnectionError:
+                start_response("503 Service Unavailable", [("Content-Type", "text/plain")])
+            return [b"sorry"]
+
+        sent = start()
+        answers = []
+        for headers in ({}, {"HTTP_TRACEPARENT": TRACEPARENT}):
+            environ: dict[str, Any] = {"PATH_INFO": "/down", **headers}
+            setup_testing_defaults(environ)
+            body = bugbuster.WSGIMiddleware(app)(
+                environ, lambda status, headers, *_: answers.append(dict(headers))
+            )
+            list(body)
+            body.close()  # type: ignore[attr-defined]
+        bugbuster.flush()
+        [count] = sent.counts
+        assert count["count"] == 2
+        assert sent.examples[0]["error"]["type"] == "ConnectionError"
+        assert "X-BB-Cause" not in answers[0]
+        assert answers[1]["X-BB-Cause"] == count["fingerprint"]
 
     def test_a_plain_wsgi_app(self, start):
         from wsgiref.util import setup_testing_defaults

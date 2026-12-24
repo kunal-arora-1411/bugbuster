@@ -208,7 +208,13 @@ class Client:
                     request.captured = True
                 if error is not None and not _mark_captured(error):
                     return
-                if random.random() >= self._sample_rate:
+                # The request's first error is fingerprinted even if it is sampled out, so the
+                # X-BB-Cause header names it and not a HandledHttpError that is never sent.
+                first_error = (
+                    request is not None and error is not None and request.fingerprint is None
+                )
+                sampled_out = random.random() >= self._sample_rate
+                if sampled_out and not first_error:
                     self._table.add_drops(DropCounts(sampled_out=1))
                     return
 
@@ -219,11 +225,14 @@ class Client:
                 if error_type is None:
                     error_type = _type_name(error) if error is not None else MESSAGE_TYPE
                 fingerprint = compute_fingerprint(error_type, frames, self._options.service.name)
+                if first_error and request is not None:
+                    request.fingerprint = fingerprint
+                if sampled_out:
+                    self._table.add_drops(DropCounts(sampled_out=1))
+                    return
                 endpoint = cause = None
                 trace = None
                 if request is not None:
-                    if request.fingerprint is None:
-                        request.fingerprint = fingerprint
                     endpoint = request.endpoint()
                     cause = request.downstream_cause  # now: a later failure did not cause this
                     trace = (request.trace_id, request.span_id, request.parent_span_id)
@@ -284,16 +293,18 @@ class Client:
         """Called by the middleware once a request's response has been sent. Runs on the app's
         thread, for every request, so it only takes note: the rest waits for the background."""
         try:
-            ended_ns = time.perf_counter_ns()
+            ended_ns = request.ended_ns or time.perf_counter_ns()
             request.status = status
             request.duration_ms = (ended_ns - request.started_ns + 50_000) // 100_000 / 10
             request.timestamp = time.time()
             request.matched_route()
             request.route_of = request.source = None  # the request's objects can go now
-            if status >= 500 and not request.captured:
-                self._capture_unreported(request)
             options = self._options
-            if options.log_requests is None or request.path in options.ignore_paths:
+            ignored = request.path in options.ignore_paths
+            # A 5xx that no error was reported for. Not a message: that is not the failure.
+            if status >= 500 and request.fingerprint is None and not ignored:
+                self._capture_unreported(request)
+            if options.log_requests is None or ignored:
                 return
             if self._stopping.is_set():
                 return
@@ -321,17 +332,29 @@ class Client:
             request=request,
         )
 
-    def cause_of(self, request: RequestContext, handling: BaseException | None) -> str | None:
+    def answering_5xx(self, request: RequestContext, handling: BaseException | None) -> None:
+        """Called by the middleware as a 5xx response starts. A 5xx sent from an `except` block,
+        as Starlette sends one for an HTTPException or an exception handler's answer, is about
+        that error: it is reported now, if the request has reported no error of its own, whoever
+        the caller is, so the same failure is always the same issue. Not on an ignored path,
+        such as a health check that answers 503 on purpose."""
+        if (
+            request.fingerprint is None
+            and isinstance(handling, Exception)
+            and request.path not in self._options.ignore_paths
+        ):
+            self.capture_exception(handling, request=request)
+
+    def cause_of(self, request: RequestContext) -> str | None:
         """What an X-BB-Cause response header names for a request answered with a 5xx: the first
-        error it reported, else `handling`, the error being handled as it answers, else the 5xx
-        itself, as it will be reported. None if no header should be sent: only a traced service
-        calling this one is told."""
+        error it reported, else the 5xx itself, as finish_request will report it. None if no
+        header should be sent: only a caller that sent a traceparent is told."""
         if not self._options.cause_header or request.parent_span_id is None:
             return None
-        if request.fingerprint is None and isinstance(handling, Exception):
-            self.capture_exception(handling, request=request)
         if request.fingerprint is not None:
             return request.fingerprint
+        if request.path in self._options.ignore_paths:
+            return None  # its 5xx is not reported, so there is no issue to name
         route = request.matched_route() or UNMATCHED_ROUTE
         error_type = f"HandledHttpError:{request.method}:{route}"
         return compute_fingerprint(error_type, [_RESPOND_FRAME], self._options.service.name)

@@ -66,11 +66,15 @@ class ASGIMiddleware:
         )
 
         async def send_and_note(message: Message) -> None:
-            if message["type"] == "http.response.start":
+            kind = message["type"]
+            if kind == "http.response.start":
                 request.status = status = message["status"]
                 if status >= 500:
-                    message = _with_cause(client, request, message)
+                    message = _answering_5xx(client, request, message)
             await send(message)
+            if kind == "http.response.body" and not message.get("more_body", False):
+                # Answered. Starlette runs the response's background tasks after this.
+                request.ended_ns = time.perf_counter_ns()
 
         token = context.current.set(request)
         try:
@@ -86,11 +90,14 @@ class ASGIMiddleware:
                 client.finish_request(request, request.status)
 
 
-def _with_cause(client: client_module.Client, request: RequestContext, message: Message) -> Message:
+def _answering_5xx(
+    client: client_module.Client, request: RequestContext, message: Message
+) -> Message:
     try:
-        # A 500 sent from an `except` block, as Starlette's ServerErrorMiddleware sends one, is
-        # about that error, which is captured only after it has been sent unless done now.
-        cause = client.cause_of(request, sys.exc_info()[1])
+        # A 5xx sent from an `except` block, as Starlette sends one for an HTTPException, from an
+        # exception handler, or from ServerErrorMiddleware, is about the error being handled.
+        client.answering_5xx(request, sys.exc_info()[1])
+        cause = client.cause_of(request)
         if cause is None:
             return message
         headers = list(message.get("headers") or ())
@@ -153,7 +160,8 @@ class WSGIMiddleware:
                 request.status = code = int(status[:3])
                 if code >= 500:
                     error = exc_info[0][1] if exc_info and exc_info[0] else sys.exc_info()[1]
-                    cause = client.cause_of(request, error)
+                    client.answering_5xx(request, error)
+                    cause = client.cause_of(request)
                     if cause is not None and not any(
                         name.lower() == "x-bb-cause" for name, _ in headers
                     ):
@@ -311,7 +319,7 @@ def _django_end(client: client_module.Client, state: RequestContext, response: A
     state.status = status
     if status >= 500:
         with contextlib.suppress(Exception):  # never let reporting break the response
-            cause = client.cause_of(state, None)
+            cause = client.cause_of(state)
             if cause is not None and not response.has_header(HEADER_CAUSE):
                 response[HEADER_CAUSE] = cause
     client.finish_request(state, status)

@@ -45,6 +45,7 @@ class RequestContext:
         "captured",
         "downstream_cause",
         "duration_ms",
+        "ended_ns",
         "fingerprint",
         "method",
         "parent_span_id",
@@ -81,12 +82,17 @@ class RequestContext:
         self.route_of = route_of
         self.source = source
         self.started_ns = started_ns
-        # Whether an error or message was reported during the request, and the fingerprint of
-        # the first error: the one an X-BB-Cause response header names.
+        # Whether an error or message was reported during the request (its request line is then
+        # kept in grouped mode), and the fingerprint of its first error, recorded even when that
+        # error is sampled out. An error, not a message: it is what an X-BB-Cause header names,
+        # and a 5xx with none is reported as a HandledHttpError.
         self.captured = False
         self.fingerprint: str | None = None
         # The issue a service this one called failed with (its X-BB-Cause), if one did.
         self.downstream_cause: str | None = None
+        # When the last of the response's body was sent, if the middleware saw it: Starlette runs
+        # a response's background tasks after that, and they are not the request's time.
+        self.ended_ns = 0
         # Set when the request ends.
         self.status = 0
         self.duration_ms = 0.0

@@ -117,12 +117,18 @@ by route, such as `GET /orders/{order_id}`, which the dashboard shows as the iss
 | Any other ASGI or WSGI app | `app = bugbuster.ASGIMiddleware(app)`, or `bugbuster.WSGIMiddleware(app)` |
 
 The middleware does nothing until `init` turns reporting on, so the order of the two does not
-matter. Your app's responses are not changed, except for the header described below.
+matter. Its options, such as `log_requests` below, are therefore set on `init`, where the Node
+SDK has them on its middleware. Your app's responses are not changed, except for the header
+described below.
 
 - **An error that escapes your app** is reported, then raised again for the server to answer as
   it always does.
+- **A 5xx answered while an error is being handled**, such as FastAPI's answer to
+  `raise HTTPException(503)` or an exception handler's, is reported as that error.
 - **A 5xx response with no error reported**, such as one your code returns itself, is reported as
-  `HandledHttpError:GET:/orders/{order_id}`, one issue per method and route.
+  `HandledHttpError:GET:/orders/{order_id}`, one issue per method and route. A
+  `capture_message` does not count as the error. For a path that answers 5xx on purpose, such as
+  a health check, list it in `ignore_paths`, and its 5xx responses are not reported.
 - **A request from another service** that sends a [`traceparent`](https://www.w3.org/TR/trace-context/)
   header keeps that service's trace id, so the two services' errors and lines are found together.
   An `X-Request-Id` header is used the same way.
@@ -164,8 +170,9 @@ bugbuster.note_downstream_response(response)
 the `HTTPError` it raises for a 5xx). When the other service failed, its middleware named its
 error in an `X-BB-Cause` header, and this tells BugBuster that the errors this request reports
 afterwards were caused by it. The dashboard then shows the issue as caused by the other service's.
-The header goes only to callers that sent a `traceparent`, so browsers never see it; turn it off
-with `cause_header=False`.
+The header goes to any caller that sends a `traceparent` header, which can include a browser
+whose JavaScript adds one, and it names your errors' fingerprints. For a service the public can
+reach, turn it off with `cause_header=False`.
 
 ## Privacy
 
@@ -207,9 +214,9 @@ bugbuster.init(project="clinic-api", before_send=before_send)
 | `include_messages` | `True` | `False` leaves out every error message and log line, request lines included |
 | `before_send` | none | Change or drop each error before it is sent |
 | `log_requests` | `False` | With the [middleware](#following-requests), `True` sends a line per request, and `"group"` counts per route |
-| `ignore_paths` | none | Paths left out of request logs, such as `["/healthz"]` |
+| `ignore_paths` | none | Paths left out of request logs, and whose 5xx responses are not reported as errors, such as `["/healthz"]` |
 | `slow_request_ms` | `1000` | With `log_requests="group"`, requests at least this slow keep their line |
-| `cause_header` | `True` | Name the error in an `X-BB-Cause` header on a 5xx answered to another traced service |
+| `cause_header` | `True` | Name the error in an `X-BB-Cause` header on a 5xx answered to a caller that sent a `traceparent` |
 | `listen` | `True` | `False` reports only what you capture yourself |
 | `agent_socket_path` | `/var/run/bugbuster/agent.sock` | Where the BugBuster Agent listens, if there is one |
 | `debug` | `False` | Print the SDK's own problems to stderr |
