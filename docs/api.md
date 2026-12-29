@@ -397,8 +397,10 @@ the Agent: `os.hostname()`, or `BUGBUSTER_AGENT_HOST` when set.
 - `disks` has one entry per path the Agent was told to watch (`BUGBUSTER_AGENT_DISK_PATHS`,
   default `/`); `freeBytes` is what an unprivileged process can use, as `df` reports it.
 - `agent` says whether the data itself is complete: items waiting to be sent, bytes in the disk
-  spool, and items the Agent discarded during the minute (shed log lines, batches lost with no
-  spool, spool evictions, and metric minutes dropped while the backend was unreachable).
+  spool, and items the Agent discarded since its previous summary (shed log lines, batches lost
+  with no spool, spool evictions, and metric minutes dropped while the backend was unreachable). A
+  summary dropped in an outage passes its count on to the oldest one kept, so the summaries that
+  arrive add up to every drop.
 - `truncated` is `true` past 500 hosts; the ones heard from longest ago are left out.
 
 ## `GET /metrics`
@@ -569,6 +571,7 @@ for an org that has never sent data. `?orgId=acme` reports on one org.
     "collections": {
       "logs":   { "documents": 412880, "dataBytes": 151027712, "storageBytes": 31981568, "indexBytes": 14958592, "compression": "zstd" },
       "routes": { "documents": 86400, "dataBytes": 22118400, "storageBytes": 5402624, "indexBytes": 9830400, "compression": "snappy" },
+      "metrics": { "documents": 30240, "dataBytes": 21168000, "storageBytes": 4202496, "indexBytes": 1384448, "compression": "snappy" },
       "issues": { "documents": 37, "dataBytes": 61440, "storageBytes": 36864, "indexBytes": 73728, "compression": "snappy" },
       "events": { "documents": 214, "dataBytes": 466944, "storageBytes": 172032, "indexBytes": 69632, "compression": "snappy" }
     },

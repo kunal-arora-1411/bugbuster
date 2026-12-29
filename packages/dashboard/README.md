@@ -64,9 +64,11 @@ title (`Issues · Acme Checkout — BugBuster`), so it is always clear whose dat
   Hidden for issues with no links, and against an older backend.
 - **Hosts at the time** (`GET /metrics/hosts`, `GET /metrics`): CPU and memory over the issue's
   window (a little padded, at most the last 24 hours before it was last seen) for up to five hosts
-  that reported then, with each one's fullest disk and whether it rebooted. Errors don't record
-  their host yet, so these are lined up by time only, and the block says so. Hidden when no host
-  reported in the window, and against an older backend.
+  that reported then (the ones heard from most recently, saying "5 of N" when there are more),
+  with each one's fullest disk and whether it rebooted. Errors don't record their host yet, so
+  these are lined up by time only, and the block says the host that failed may not be listed (it
+  may run without the Agent). Hidden when no host reported in the window, and against an older
+  backend. *Copy issue* includes the same, and waits at most 2 s for it.
 - **Copy issue** copies everything above as one Markdown report, to paste into an AI coding agent
   or a ticket.
 - Every count shows whether it is exact or a sampled estimate (Appendix A's FIDELITY invariant:

@@ -147,6 +147,28 @@ describe("HostMetricsCollector", () => {
     expect(c.take()[0]!.agent.droppedItems).toBe(1);
   });
 
+  it("reports every dropped minute through a long outage: what is delivered adds up to all drops", async () => {
+    // The sequence from the review: the queue is full when each minute closes, so the minute
+    // dropped then falls between two windows. Bound 3, a failed send (take, restore) every minute.
+    const { c, host, at } = collector({ maxBufferedWindows: 3 });
+    for (let m = 0; m < 12; m++) {
+      host.spend(10);
+      at(T0 + m * MINUTE);
+      await c.sample();
+      c.restore(c.take());
+    }
+    // 11 minutes closed (the first, with only the baseline reading, is skipped), 3 kept.
+    expect(c.droppedWindows).toBe(7);
+    // The backend is back: everything held is sent, then the next minute closes.
+    const delivered = c.take();
+    host.spend(10);
+    at(T0 + 12 * MINUTE);
+    await c.sample();
+    delivered.push(...c.take());
+    const reported = delivered.reduce((n, s) => n + s.agent.droppedItems, 0);
+    expect(reported).toBe(c.droppedWindows);
+  });
+
   it("reports the Agent's queue, spool size and the drops counted during each minute", async () => {
     let dropped = 10;
     const { c, host, at } = collector({

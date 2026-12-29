@@ -5052,6 +5052,36 @@
                         }
                       }
                     },
+                    "metrics": {
+                      "type": "object",
+                      "required": [
+                        "documents",
+                        "dataBytes",
+                        "storageBytes",
+                        "indexBytes"
+                      ],
+                      "properties": {
+                        "documents": {
+                          "type": "integer"
+                        },
+                        "dataBytes": {
+                          "type": "integer",
+                          "description": "Uncompressed size of the documents."
+                        },
+                        "storageBytes": {
+                          "type": "integer",
+                          "description": "Size on disk of the documents, compressed."
+                        },
+                        "indexBytes": {
+                          "type": "integer",
+                          "description": "Size on disk of the indexes."
+                        },
+                        "compression": {
+                          "type": "string",
+                          "description": "zstd, snappy, zlib or none."
+                        }
+                      }
+                    },
                     "issues": {
                       "type": "object",
                       "required": [

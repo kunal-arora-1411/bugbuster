@@ -1614,6 +1614,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
                     properties: {
                       logs: collectionStorageSchema,
                       routes: collectionStorageSchema,
+                      metrics: collectionStorageSchema,
                       issues: collectionStorageSchema,
                       events: collectionStorageSchema,
                     },

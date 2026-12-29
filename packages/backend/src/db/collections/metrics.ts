@@ -76,7 +76,14 @@ export function toMetricDocuments(
     byKey.set(JSON.stringify([m.host, minute.getTime()]), {
       host: m.host,
       minute,
-      windowEnd: new Date(Math.max(Date.parse(m.windowEnd), minute.getTime())),
+      // Kept within the (corrected) minute: a host clock a day ahead must not give a `lastSeen`
+      // of tomorrow, which would list it first and hide that it stopped reporting.
+      windowEnd: new Date(
+        Math.min(
+          Math.max(Date.parse(m.windowEnd), minute.getTime()),
+          minute.getTime() + MS_PER_MINUTE,
+        ),
+      ),
       receivedAt,
       samples: m.samples,
       uptimeSeconds: m.uptimeSeconds,

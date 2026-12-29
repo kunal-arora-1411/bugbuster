@@ -5,6 +5,7 @@ import { encodeEnvelope, type EnvelopeItem, type HostMetrics } from "@bugbusterh
 import { ControlDb } from "../../src/db/control.js";
 import { buildServer } from "../../src/build-server.js";
 import { TenantDbResolver } from "../../src/db/tenant.js";
+import { orgStorageReport } from "../../src/db/storage-report.js";
 import type { HostsPage, MetricSeries } from "../../src/db/collections/metrics.js";
 import { _resetOrgCacheForTests } from "../../src/ingest/edge.js";
 
@@ -119,6 +120,12 @@ describe("metric items on POST /ingest", () => {
     expect(docs).toHaveLength(2);
     expect(docs.map((d) => (d.minute as Date).getTime())).toEqual([minuteAgo(2), minuteAgo(1)]);
     expect(docs[0]!.cpu.usagePct).toEqual(g(10, 20, 30));
+
+    // ...and counted in the org's storage report, like every other collection.
+    const db = controlDb.getClient().db(ORG_A.dbName);
+    const report = await orgStorageReport(db, ORG_A, 1);
+    expect(report.collections.metrics.documents).toBe(2);
+    expect(report.collections.metrics.storageBytes).toBeGreaterThan(0);
   });
 
   it("skips an invalid item without failing the batch, and still applies the errors in it", async () => {
@@ -148,9 +155,12 @@ describe("metric items on POST /ingest", () => {
   });
 
   it("files a summary from a host clock far in the future under the server's minute", async () => {
-    await ingest(ORG_A.apiKey, [metricItem(summary("web-1", Date.now() + 3_600_000))]);
+    await ingest(ORG_A.apiKey, [metricItem(summary("web-1", Date.now() + 86_400_000))]); // a day ahead
     const doc = await metricsColl(ORG_A.dbName).findOne();
     expect((doc!.minute as Date).getTime()).toBeLessThanOrEqual(Date.now());
+    // ...and so is when it was last seen: not tomorrow.
+    const { body } = await get<HostsPage>(ORG_A.apiKey, "/metrics/hosts");
+    expect(Date.parse(body.hosts[0]!.lastSeen)).toBeLessThanOrEqual(Date.now() + MINUTE);
   });
 
   it("keeps each organization's hosts to itself", async () => {

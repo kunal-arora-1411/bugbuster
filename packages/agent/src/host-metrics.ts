@@ -83,8 +83,6 @@ class GaugeAcc {
 interface Window {
   minute: number;
   samples: number;
-  /** The Agent's running drop total when the window opened. */
-  droppedAtStart: number;
   cores: number;
   uptimeSeconds: number;
   cpuPct: GaugeAcc;
@@ -108,6 +106,12 @@ export class HostMetricsCollector {
   private sampling = false;
   /** Summaries dropped because the queue was full, since start. */
   private droppedWindowsTotal = 0;
+  /**
+   * The running drop total the last summary reported up to. Each summary reports the change since
+   * then, so a drop is counted once whenever it happens: in a window, or between two (a summary
+   * dropped as the previous minute closes). Set at the first reading: earlier drops are not ours.
+   */
+  private droppedReported?: number;
 
   constructor(private readonly options: HostMetricsCollectorOptions) {
     this.now = options.now ?? Date.now;
@@ -200,10 +204,10 @@ export class HostMetricsCollector {
   }
 
   private open(minute: number): Window {
+    this.droppedReported ??= this.droppedTotal();
     return {
       minute,
       samples: 0,
-      droppedAtStart: this.droppedTotal(),
       cores: 1,
       uptimeSeconds: 0,
       cpuPct: new GaugeAcc(),
@@ -223,6 +227,9 @@ export class HostMetricsCollector {
     // CPU usage is the change between two readings, so the Agent's very first reading has none. A
     // first minute holding only that reading is skipped rather than reported as 0% CPU.
     if (!w || w.samples === 0 || w.cpuPct.empty) return;
+    const droppedTotal = this.droppedTotal();
+    const droppedItems = Math.max(0, droppedTotal - (this.droppedReported ?? 0));
+    this.droppedReported = droppedTotal;
     const summary: HostMetrics = {
       host: this.options.host,
       windowStart: new Date(w.minute * MS_PER_MINUTE).toISOString(),
@@ -249,7 +256,7 @@ export class HostMetricsCollector {
       agent: {
         queuedItems: w.queued.result(),
         spoolBytes: w.spool.result(),
-        droppedItems: Math.max(0, this.droppedTotal() - w.droppedAtStart),
+        droppedItems,
       },
     };
     this.pending.push(summary);
@@ -259,7 +266,17 @@ export class HostMetricsCollector {
   private trim(): void {
     const excess = this.pending.length - this.maxBuffered;
     if (excess <= 0) return;
-    this.pending.splice(0, excess); // oldest first: the newest minutes say most about now
+    // Oldest first: the newest minutes say most about now. The drops a dropped summary reported
+    // move to the oldest one kept, so what is finally delivered still adds up to every drop.
+    const gone = this.pending.splice(0, excess);
+    const carried = gone.reduce((n, m) => n + m.agent.droppedItems, 0);
+    const oldest = this.pending[0];
+    if (oldest && carried > 0) {
+      this.pending[0] = {
+        ...oldest,
+        agent: { ...oldest.agent, droppedItems: oldest.agent.droppedItems + carried },
+      };
+    }
     this.droppedWindowsTotal += excess;
   }
 }

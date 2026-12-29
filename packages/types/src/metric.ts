@@ -67,7 +67,11 @@ export const HostMetricsSchema = z.object({
     queuedItems: GaugeSchema,
     /** Bytes in the disk spool (batches that failed to send). 0 without a spool. */
     spoolBytes: GaugeSchema,
-    /** Items the Agent discarded during the window: shed log lines, lost batches, old summaries. */
+    /**
+     * Items the Agent discarded since the previous summary: shed log lines, lost batches, old
+     * summaries. A summary dropped while the backend was unreachable passes its count on to the
+     * oldest one kept, so the summaries delivered add up to every drop.
+     */
     droppedItems: z.number().int().nonnegative(),
   }),
 });
