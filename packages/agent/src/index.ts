@@ -35,6 +35,17 @@ export async function startAgent(rawConfig: unknown): Promise<UdsServer> {
     maxRetries: config.maxRetries,
     circuitBreaker: breaker,
   });
+  // Metrics fail against their own breaker, so they can never open the one that guards errors.
+  const metricsHttpClient = new AgentHttpClient({
+    url: config.backendUrl,
+    apiKey: config.apiKey,
+    totalTimeoutMs: config.totalTimeoutMs,
+    maxRetries: config.maxRetries,
+    circuitBreaker: new CircuitBreaker({
+      failureThreshold: config.circuitBreakerFailureThreshold,
+      cooldownMs: config.circuitBreakerCooldownMs,
+    }),
+  });
 
   const spool = config.diskSpoolPath
     ? new DiskSpool({
@@ -61,7 +72,13 @@ export async function startAgent(rawConfig: unknown): Promise<UdsServer> {
       })
     : undefined;
 
-  server = new UdsServer({ socketPath: config.socketPath, httpClient, spool, metrics });
+  server = new UdsServer({
+    socketPath: config.socketPath,
+    httpClient,
+    metricsHttpClient,
+    spool,
+    metrics,
+  });
   await server.start();
   metrics?.start(); // UdsServer.stop() stops it
   return server;

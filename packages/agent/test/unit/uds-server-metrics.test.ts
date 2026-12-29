@@ -1,4 +1,5 @@
 import { createServer, type Server } from "node:http";
+import { mkdtemp, rm } from "node:fs/promises";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import {
 } from "@bugbusterhq/types";
 import { CircuitBreaker } from "../../src/circuit-breaker.js";
 import { AgentHttpClient } from "../../src/http-client.js";
+import { DiskSpool } from "../../src/spool.js";
 import { UdsServer, type MetricsQueue } from "../../src/uds-server.js";
 
 function freshSocketPath(): string {
@@ -223,6 +225,64 @@ describe("UdsServer — host metrics", () => {
     await server.stop();
     expect(queue.stopped).toBe(true);
     expect(requests.map(types)).toEqual([["metric"]]);
+  });
+
+  it("a quiet host's failing metrics never open the breaker that guards errors", async () => {
+    // The sequence from the review: backend down, six flushes with only metrics, then an error,
+    // then the backend comes back. The error must be spooled and then delivered.
+    status = 503;
+    const clock = () => 0; // never past the cooldown: an open breaker stays open
+    const errorBreaker = new CircuitBreaker({
+      failureThreshold: 5,
+      cooldownMs: 30_000,
+      now: clock,
+    });
+    const metricsBreaker = new CircuitBreaker({
+      failureThreshold: 5,
+      cooldownMs: 30_000,
+      now: clock,
+    });
+    const client = (breaker: CircuitBreaker) =>
+      new AgentHttpClient({
+        url: `http://127.0.0.1:${port}/ingest`,
+        apiKey: "k",
+        maxRetries: 0,
+        circuitBreaker: breaker,
+      });
+    const dir = await mkdtemp(join(tmpdir(), "bb-metrics-breaker-"));
+    const spool = new DiskSpool({ dir, maxBytes: 1 << 20, ttlMs: 60_000 });
+    const queue = new FakeQueue();
+    const server = new UdsServer({
+      socketPath: freshSocketPath(),
+      httpClient: client(errorBreaker),
+      metricsHttpClient: client(metricsBreaker),
+      spool,
+      flushIntervalMs: 60_000,
+      metrics: queue,
+    });
+    await server.start();
+    try {
+      for (let minute = 0; minute < 6; minute++) {
+        queue.items.push(summary(minute));
+        await server.flush();
+      }
+      expect(metricsBreaker.getState()).toBe("open");
+      expect(errorBreaker.getState()).toBe("closed");
+
+      await sendOverUds(server.socketPath, foldEnvelope);
+      await server.flush();
+      expect(await spool.sizeBytes()).toBeGreaterThan(0); // tried, failed, and kept
+
+      status = 202;
+      requests = [];
+      await server.flush();
+      expect(requests.flatMap(types)).toContain("fold");
+      expect(await spool.sizeBytes()).toBe(0);
+      expect(server.droppedItems).toBe(0);
+    } finally {
+      await server.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("without metrics, an empty flush still sends nothing (unchanged)", async () => {

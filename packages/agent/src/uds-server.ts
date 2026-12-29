@@ -70,6 +70,12 @@ export interface UdsServerOptions {
    */
   metrics?: MetricsQueue;
   /**
+   * The client metrics are sent with, with a circuit breaker of its own. A quiet host sends only
+   * metrics, so while the backend is down their failures alone would open a shared breaker, and the
+   * next error would be refused. startAgent always gives one; without it, `httpClient` is used.
+   */
+  metricsHttpClient?: AgentHttpClient;
+  /**
    * Soft cap on log lines held between flushes (default 50,000). Past it, debug/info lines are
    * shed first; warn/error lines are kept until twice the cap. Every shed line is counted into the
    * drop counters sent upstream — never silently lost.
@@ -407,7 +413,8 @@ export class UdsServer {
       return;
     }
     try {
-      const result = await this.options.httpClient.send(
+      const client = this.options.metricsHttpClient ?? this.options.httpClient;
+      const result = await client.send(
         encodeEnvelope(buildMetricsEnvelope(metrics, AGENT_VERSION)),
       );
       if (!result.attempted) queue.restore(metrics);
