@@ -730,7 +730,7 @@ export const ADMIN_PAGE_HTML = String.raw`<!doctype html>
       var hr = el("tr"); ["", "Documents", "On disk", "Indexes"].forEach(function (x, i) { hr.appendChild(el("th", i ? "num" : null, x)); });
       var th = el("thead"); th.appendChild(hr); t.appendChild(th);
       var tb = el("tbody");
-      [["Logs", "logs"], ["Request routes", "routes"], ["Issues", "issues"], ["Example events", "events"], ["Cause links", "issue_links"]].forEach(function (pair) {
+      [["Logs", "logs"], ["Request routes", "routes"], ["Host metrics", "metrics"], ["Issues", "issues"], ["Example events", "events"], ["Cause links", "issue_links"]].forEach(function (pair) {
         var c = s.collections[pair[1]]; if (!c) return;
         var r = el("tr"); r.appendChild(el("td", null, pair[0]));
         r.appendChild(el("td", "num", num(c.documents))); r.appendChild(el("td", "num", bytes(c.storageBytes))); r.appendChild(el("td", "num", bytes(c.indexBytes)));

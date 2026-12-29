@@ -78,6 +78,14 @@ export class AgentHttpClient {
       options.circuitBreaker ?? new CircuitBreaker({ failureThreshold: 5, cooldownMs: 30_000 });
   }
 
+  /**
+   * True while the circuit breaker is open: a send now would be refused without a request. Reading
+   * it never claims the half-open probe, so the next send after the cooldown is still tried.
+   */
+  get refusing(): boolean {
+    return this.breaker.getState() === "open";
+  }
+
   /** True if a send was even attempted (false means the breaker failed it instantly). */
   async send(payload: Buffer): Promise<{ attempted: boolean; directives?: Directives }> {
     if (!this.breaker.canAttempt()) {

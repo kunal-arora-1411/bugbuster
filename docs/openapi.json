@@ -34,6 +34,10 @@
       "description": "Request logs grouped per route: counts, status codes and latency."
     },
     {
+      "name": "Metrics",
+      "description": "Host metrics from the Agent: CPU, memory, disk and uptime per minute."
+    },
+    {
       "name": "Ingest",
       "description": "Where the SDK and Agent send data."
     },
@@ -1074,6 +1078,200 @@
         }
       }
     },
+    "/metrics/hosts": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "operationId": "listMetricHosts",
+        "summary": "Every host that reported metrics, most recently heard from first",
+        "description": "Hosts that sent metrics within the retention (7 days), each with its latest minute. Hosts are named by the Agent: `os.hostname()`, or `BUGBUSTER_AGENT_HOST`.",
+        "responses": {
+          "200": {
+            "description": "Hosts, most recently heard from first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "hosts",
+                    "truncated"
+                  ],
+                  "properties": {
+                    "hosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "host",
+                          "lastSeen",
+                          "latest"
+                        ],
+                        "properties": {
+                          "host": {
+                            "type": "string"
+                          },
+                          "lastSeen": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "End of the host's latest reported minute."
+                          },
+                          "latest": {
+                            "$ref": "#/components/schemas/HostMetricsPoint"
+                          }
+                        }
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "True when more than 500 hosts reported; the oldest were left out."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid api key"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The organization has been disabled by an operator. Nothing to retry; ask them to enable it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "organization is disabled"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "operationId": "getHostMetrics",
+        "summary": "One host's metrics over time",
+        "description": "CPU, load, memory, swap, each disk and the Agent's own health per step. The step is a whole number of minutes, chosen so the range fits in 120 points; minutes in one step are combined (lowest `min`, highest `max`, `avg` weighted by samples). Every step is present: one the host did not report in has `samples: 0` and nulls. Without `from`, the series starts at the host's first stored minute.",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "query",
+            "required": true,
+            "description": "The host, exactly as `GET /metrics/hosts` returned it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Start of the range, inclusive, rounded down to the minute (ISO 8601).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "End of the range, inclusive (ISO 8601). Must not be before `from`.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oldest first. Empty when the host has no metrics in the range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "host",
+                    "stepSeconds",
+                    "points"
+                  ],
+                  "properties": {
+                    "host": {
+                      "type": "string"
+                    },
+                    "stepSeconds": {
+                      "type": "integer",
+                      "description": "Width of each point."
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HostMetricsPoint"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`host` is missing or a date is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "host is required"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid api key"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The organization has been disabled by an operator. Nothing to retry; ask them to enable it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "organization is disabled"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ingest": {
       "post": {
         "tags": [
@@ -1081,7 +1279,7 @@
         ],
         "operationId": "ingest",
         "summary": "Send a batch of telemetry (used by the SDK and Agent)",
-        "description": "The body is NDJSON: one `EnvelopeItem` JSON object per line. Items of type `fold` and `exemplar` become issues, `log` items are stored as log lines (invalid ones are dropped individually), `route` items are added to their route's per-minute request counts (see `GET /routes`), and `meta` items carry drop counters. Re-sending a batch is safe for logs (deduplicated by `logId`); folds and routes are counts, so a batch that was accepted (202) must not be sent again.\n\nThe response headers are backpressure directives the sender should obey.",
+        "description": "The body is NDJSON: one `EnvelopeItem` JSON object per line. Items of type `fold` and `exemplar` become issues, `log` items are stored as log lines (invalid ones are dropped individually), `route` items are added to their route's per-minute request counts (see `GET /routes`), `metric` items (from the Agent) are stored per host and minute (see `GET /metrics`), and `meta` items carry drop counters. A backend that predates an item type ignores it and accepts the rest. Re-sending a batch is safe for logs (deduplicated by `logId`); folds and routes are counts, so a batch that was accepted (202) must not be sent again.\n\nThe response headers are backpressure directives the sender should obey.",
         "parameters": [
           {
             "name": "Content-Encoding",
@@ -3197,6 +3395,335 @@
         ],
         "additionalProperties": false
       },
+      "HostMetricsPoint": {
+        "type": "object",
+        "description": "One host over one step (a minute or more): each gauge as `{ min, avg, max }`. The groups are null for a step the host did not report in.",
+        "required": [
+          "t",
+          "samples",
+          "uptimeSeconds",
+          "cpu",
+          "memory",
+          "disks",
+          "agent"
+        ],
+        "properties": {
+          "t": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the step."
+          },
+          "samples": {
+            "type": "integer",
+            "description": "Readings the step was made from (4 per minute); 0 when none."
+          },
+          "uptimeSeconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Seconds since the host booted, at the end of the step."
+          },
+          "cpu": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cores": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "usagePct": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "load1": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "load5": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "load15": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "cores",
+                  "usagePct",
+                  "load1",
+                  "load5",
+                  "load15"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "totalBytes": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "availableBytes": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "swapUsedBytes": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "totalBytes",
+                  "availableBytes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "totalBytes": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "freeBytes": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "path",
+                "totalBytes",
+                "freeBytes"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 16
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "queuedItems": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "spoolBytes": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "droppedItems": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "queuedItems",
+                  "spoolBytes",
+                  "droppedItems"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "RouteSummary": {
         "type": "object",
         "description": "One route's requests over the queried range.",
@@ -3901,6 +4428,347 @@
               "payload"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "metric"
+              },
+              "priority": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  8,
+                  9
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "windowStart": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "windowEnd": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "samples": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "uptimeSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cpu": {
+                    "type": "object",
+                    "properties": {
+                      "cores": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "usagePct": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "load1": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "load5": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "load15": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "cores",
+                      "usagePct",
+                      "load1",
+                      "load5",
+                      "load15"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "memory": {
+                    "type": "object",
+                    "properties": {
+                      "totalBytes": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "availableBytes": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "swapUsedBytes": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "totalBytes",
+                      "availableBytes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "disks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        },
+                        "totalBytes": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "freeBytes": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "avg": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "max": {
+                              "type": "number",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "avg",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "totalBytes",
+                        "freeBytes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 16
+                  },
+                  "agent": {
+                    "type": "object",
+                    "properties": {
+                      "queuedItems": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "spoolBytes": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "avg": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "avg",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "droppedItems": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "queuedItems",
+                      "spoolBytes",
+                      "droppedItems"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "host",
+                  "windowStart",
+                  "windowEnd",
+                  "samples",
+                  "uptimeSeconds",
+                  "cpu",
+                  "memory",
+                  "disks",
+                  "agent"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "priority",
+              "payload"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -4155,6 +5023,36 @@
                       }
                     },
                     "routes": {
+                      "type": "object",
+                      "required": [
+                        "documents",
+                        "dataBytes",
+                        "storageBytes",
+                        "indexBytes"
+                      ],
+                      "properties": {
+                        "documents": {
+                          "type": "integer"
+                        },
+                        "dataBytes": {
+                          "type": "integer",
+                          "description": "Uncompressed size of the documents."
+                        },
+                        "storageBytes": {
+                          "type": "integer",
+                          "description": "Size on disk of the documents, compressed."
+                        },
+                        "indexBytes": {
+                          "type": "integer",
+                          "description": "Size on disk of the indexes."
+                        },
+                        "compression": {
+                          "type": "string",
+                          "description": "zstd, snappy, zlib or none."
+                        }
+                      }
+                    },
+                    "metrics": {
                       "type": "object",
                       "required": [
                         "documents",

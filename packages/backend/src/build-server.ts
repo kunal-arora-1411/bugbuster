@@ -40,6 +40,7 @@ import {
   type RouteQuery,
   type RouteSeriesQuery,
 } from "./db/collections/routes.js";
+import { listHosts, queryMetricSeries, type MetricSeriesQuery } from "./db/collections/metrics.js";
 import { attachFidelity } from "./query/fidelity.js";
 import { getCauseGraph } from "./query/causes.js";
 import { orgStorageReport } from "./db/storage-report.js";
@@ -171,6 +172,17 @@ export function parseRouteSeriesQuery(
     if (value === undefined) return { error: `${key} is required` };
   }
   return { query: { ...(named as Omit<RouteSeriesQuery, "from" | "to">), ...dates } };
+}
+
+/** Parses `GET /metrics`: one host, named exactly as `GET /metrics/hosts` returned it. */
+export function parseMetricSeriesQuery(
+  q: Record<string, unknown>,
+): { query: MetricSeriesQuery } | { error: string } {
+  const dates = parseTimeRange(q);
+  if ("error" in dates) return dates;
+  const host = singleString(q.host);
+  if (host === undefined) return { error: "host is required" };
+  return { query: { host, ...dates } };
 }
 
 /**
@@ -1054,6 +1066,33 @@ export function registerRoutes(
 
     const db = await tenants.forOrgDb(org.dbName, org);
     await reply.send(await queryRouteSeries(db, parsed.query));
+  });
+
+  // ---- Host metrics, from the Agent (packages/types/src/metric.ts) ------------------------------
+
+  // Every host that reported within retention, most recently heard from first, with its latest
+  // minute: what the dashboard's Hosts view lists.
+  app.get("/metrics/hosts", async (request, reply) => {
+    const org = await requireOrg(request, reply, controlDb);
+    if (!org) return;
+
+    const db = await tenants.forOrgDb(org.dbName, org);
+    await reply.send(await listHosts(db));
+  });
+
+  // One host over time: CPU, load, memory, swap, disks and the Agent's own health, per step.
+  app.get<{ Querystring: Record<string, unknown> }>("/metrics", async (request, reply) => {
+    const org = await requireOrg(request, reply, controlDb);
+    if (!org) return;
+
+    const parsed = parseMetricSeriesQuery(request.query);
+    if ("error" in parsed) {
+      await reply.code(400).send({ error: parsed.error });
+      return;
+    }
+
+    const db = await tenants.forOrgDb(org.dbName, org);
+    await reply.send(await queryMetricSeries(db, parsed.query));
   });
 
   // ---- Email alerts: the scheduler's entry point ------------------------------------------------

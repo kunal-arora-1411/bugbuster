@@ -347,6 +347,96 @@ The request lines grouping keeps are ordinary log lines (`GET /logs`), with `fie
 kept: `error`, `slow`, `first`, `last` or `slowest`. `GET /logs` cannot filter on `fields` yet (see
 "Not yet built"), so they cannot be listed for one route on their own.
 
+## `GET /metrics/hosts`
+
+Host metrics, collected by the Agent (`packages/agent`, on by default): every host that reported
+within the retention, most recently heard from first, with its latest minute. A host is named by
+the Agent: `os.hostname()`, or `BUGBUSTER_AGENT_HOST` when set.
+
+```json
+{
+  "hosts": [
+    {
+      "host": "web-1",
+      "lastSeen": "2026-12-29T10:02:00.000Z",
+      "latest": {
+        "t": "2026-12-29T10:01:00.000Z",
+        "samples": 4,
+        "uptimeSeconds": 86400,
+        "cpu": {
+          "cores": 4,
+          "usagePct": { "min": 12.5, "avg": 31.2, "max": 97 },
+          "load1": { "min": 0.4, "avg": 0.9, "max": 2.1 },
+          "load5": { "min": 0.6, "avg": 0.7, "max": 0.8 },
+          "load15": { "min": 0.5, "avg": 0.5, "max": 0.5 }
+        },
+        "memory": {
+          "totalBytes": 8323002368,
+          "availableBytes": { "min": 1932541952, "avg": 2147483648, "max": 2362425344 },
+          "swapUsedBytes": { "min": 0, "avg": 0, "max": 0 }
+        },
+        "disks": [
+          { "path": "/", "totalBytes": 107374182400, "freeBytes": { "min": 42949672960, "avg": 42949672960, "max": 42949672960 } }
+        ],
+        "agent": {
+          "queuedItems": { "min": 0, "avg": 3, "max": 12 },
+          "spoolBytes": { "min": 0, "avg": 0, "max": 0 },
+          "droppedItems": 0
+        }
+      }
+    }
+  ],
+  "truncated": false
+}
+```
+
+- Each gauge is `{ min, avg, max }` over the minute's samples (one every 15 s). `max` keeps a short
+  spike visible that the average hides.
+- `memory.availableBytes` is Linux's `MemAvailable` (free memory plus cache that can be dropped),
+  not free memory. Off Linux it is free memory, and `swapUsedBytes` is left out.
+- `disks` has one entry per path the Agent was told to watch (`BUGBUSTER_AGENT_DISK_PATHS`,
+  default `/`); `freeBytes` is what an unprivileged process can use, as `df` reports it.
+- `agent` says whether the data itself is complete: items waiting to be sent, bytes in the disk
+  spool, and items the Agent discarded since its previous summary (shed log lines, batches lost
+  with no spool, spool evictions, and metric minutes dropped while the backend was unreachable). A
+  summary dropped in an outage passes its count on to the oldest one kept, so the summaries that
+  arrive add up to every drop.
+- `truncated` is `true` past 500 hosts; the ones heard from longest ago are left out.
+
+## `GET /metrics`
+
+One host over time. `host` is required and must be exactly as `GET /metrics/hosts` returned it;
+`from`/`to` are ISO-8601 bounds (inclusive, `from` rounded down to its minute). Without `from`, the
+series starts at the host's first stored minute.
+
+```json
+{
+  "host": "web-1",
+  "stepSeconds": 60,
+  "points": [
+    { "t": "2026-12-29T10:00:00.000Z", "samples": 4, "uptimeSeconds": 86340, "cpu": { "...": "as above" }, "memory": { "...": "as above" }, "disks": [], "agent": { "...": "as above" } },
+    { "t": "2026-12-29T10:01:00.000Z", "samples": 0, "uptimeSeconds": null, "cpu": null, "memory": null, "disks": [], "agent": null }
+  ]
+}
+```
+
+The step is a whole number of minutes, chosen so the range fits in 120 points; the minutes in one
+step are combined (lowest `min`, highest `max`, `avg` weighted by samples, `droppedItems` added).
+Every step is present: one the host did not report in has `samples: 0` and nulls, so a silent host
+shows as a gap. `400` without `host`, or for an unparseable date or `from` after `to`.
+
+## Metric items on `POST /ingest`
+
+`{"type":"metric","priority":0,"payload":HostMetrics}` (`@bugbusterhq/types`), sent by the Agent
+once per host per minute, in a request of its own after the errors and logs. Each is validated
+against `HostMetricsSchema`; an invalid item is discarded without affecting the rest of the batch.
+A summary replaces the document for its host and minute (a window start more than 5 minutes in the
+future is filed under the server's time), so a resent batch is harmless. Metrics are kept 7 days,
+whatever the org's log retention.
+
+**Upgrade the backend before the Agents.** A backend from before metrics ignores `metric` items
+and still answers `202`, so a newer Agent keeps working against it, but its metrics are discarded.
+
 ## `POST /admin/orgs`
 
 Creates an organization and returns its API key. Authorized by the backend's
@@ -481,6 +571,7 @@ for an org that has never sent data. `?orgId=acme` reports on one org.
     "collections": {
       "logs":   { "documents": 412880, "dataBytes": 151027712, "storageBytes": 31981568, "indexBytes": 14958592, "compression": "zstd" },
       "routes": { "documents": 86400, "dataBytes": 22118400, "storageBytes": 5402624, "indexBytes": 9830400, "compression": "snappy" },
+      "metrics": { "documents": 30240, "dataBytes": 21168000, "storageBytes": 4202496, "indexBytes": 1384448, "compression": "snappy" },
       "issues": { "documents": 37, "dataBytes": 61440, "storageBytes": 36864, "indexBytes": 73728, "compression": "snappy" },
       "events": { "documents": 214, "dataBytes": 466944, "storageBytes": 172032, "indexBytes": 69632, "compression": "snappy" }
     },

@@ -46,7 +46,44 @@ SDK(s) on this host --UDS--> UdsServer --merge--> AgentHttpClient --HTTPS--> bac
 - **Compression** — plain zstd via Node's native `node:zlib` (no external dependency, no trained
   dictionary yet — see the implementation plan's toolchain notes on why).
 - **Disk spool** (`spool.ts`) — batches that failed to send survive an Agent restart, bounded by a
-  byte cap and TTL.
+  byte cap and TTL. Each flush replays it oldest first, deleting a batch only once the backend has
+  accepted it, and leaves it untouched while the circuit breaker is open.
+- **Host metrics** (`host-metrics.ts`) — see below.
+
+## Host metrics
+
+So an error can be read next to the state of the machine it happened on, the Agent reports the
+host's CPU, memory, disk and uptime, with no application change. It samples every 15 s and sends one
+summary per minute, each gauge as min, average and max (`max` keeps a short spike visible):
+
+| What | Where it comes from |
+|---|---|
+| CPU usage %, load average (1/5/15 min), core count | `os.cpus()` (usage is the change between two readings), `os.loadavg()` |
+| Memory total and available, swap used | `/proc/meminfo` (`MemAvailable`, not free memory); off Linux, `os.freemem()` and no swap |
+| Disk total and free, per path | `fs.statfs` on each path (default `/`) |
+| Uptime | `os.uptime()` — a reset shows a reboot |
+| Agent health: queued items, dropped items, spool size | the Agent itself |
+
+Metrics are context for errors and never cost them anything: priority 0, sent in a request of their
+own after the errors and logs, never written to the disk spool, and not even attempted when the
+errors of the same flush could not be sent. While the backend is unreachable the Agent holds at most
+60 minutes of them in memory and drops the oldest first, counting each drop. A flush with only
+metrics still goes out, so an idle host keeps reporting. The minute that is open when the Agent stops
+is not sent.
+
+Settings, in `/etc/bugbuster/agent.env` for an installed Agent (re-running `install.sh` rewrites
+that file, so add them again after an upgrade):
+
+| Variable | Default | |
+|---|---|---|
+| `BUGBUSTER_AGENT_METRICS` | on | `off` (or `false`, `0`, `no`) turns host metrics off. |
+| `BUGBUSTER_AGENT_HOST` | `os.hostname()` | The name the host is listed under. |
+| `BUGBUSTER_AGENT_DISK_PATHS` | `/` | Comma-separated paths whose filesystems to report, e.g. `/,/var/lib/mongo`. |
+
+**Upgrade the backend first.** A backend from before metrics ignores them and still accepts
+everything else, so a newer Agent keeps working against it, but its metrics are discarded. The
+backend keeps them 7 days; see `GET /metrics/hosts` and `GET /metrics` in
+[`docs/api.md`](../../docs/api.md), and the dashboard's Hosts view.
 
 ## Known v1 simplifications
 
@@ -56,9 +93,12 @@ SDK(s) on this host --UDS--> UdsServer --merge--> AgentHttpClient --HTTPS--> bac
   boundary within one flush window keeps only one release's identity. Rare enough at pilot volume
   to not matter; the persisted issue's release history is built from many deltas over time, not
   from this one merge step.
-- **The disk spool has no dedicated automated test yet** — exercised implicitly through the
-  `UdsServer.flush()` failure path, but not covered by its own test file. Not one of the invariants
-  the implementation plan named as blocking; a reasonable next addition.
+- **The disk spool is tested through the Agent, not on its own** — `uds-server-spool.test.ts`
+  covers a batch refused while the circuit breaker is open (spooled, then sent once the backend is
+  back), a replay that leaves the spool untouched while the breaker is open, and every batch staying
+  on disk until it is accepted; `host-metrics.test.ts` covers its size and eviction counts. A batch
+  is deleted just after the backend accepts it, so an Agent killed in between sends it again on
+  restart.
 
 ## Testing
 

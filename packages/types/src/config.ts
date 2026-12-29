@@ -1,5 +1,12 @@
 import { z } from "zod";
 import { LogLevelSchema } from "./log.js";
+import {
+  DEFAULT_METRICS_MAX_BUFFERED_WINDOWS,
+  DEFAULT_METRICS_SAMPLE_INTERVAL_MS,
+  MAX_METRIC_DISK_PATH_CHARS,
+  MAX_METRIC_DISKS,
+  MAX_METRIC_HOST_CHARS,
+} from "./metric.js";
 
 /**
  * Numeric budgets from ingest-pipeline.md's "Budgets" table / blueprint plate reference. These are
@@ -88,6 +95,26 @@ export const AgentConfigSchema = z.object({
     .int()
     .positive()
     .default(DEFAULT_CIRCUIT_BREAKER_COOLDOWN_MS),
+  /**
+   * Host metrics (metric.ts): CPU, memory, disk and uptime, one summary per minute. On by default,
+   * so a host shows up with no application change. Never spooled to disk: while the backend is
+   * unreachable at most `maxBufferedWindows` minutes are held in memory, oldest dropped first.
+   */
+  metrics: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** Overrides `os.hostname()`. */
+      host: z.string().min(1).max(MAX_METRIC_HOST_CHARS).optional(),
+      /** Filesystems to report free space for, by any path on them. */
+      diskPaths: z
+        .array(z.string().min(1).max(MAX_METRIC_DISK_PATH_CHARS))
+        .min(1)
+        .max(MAX_METRIC_DISKS)
+        .default(["/"]),
+      sampleIntervalMs: z.number().int().positive().default(DEFAULT_METRICS_SAMPLE_INTERVAL_MS),
+      maxBufferedWindows: z.number().int().positive().default(DEFAULT_METRICS_MAX_BUFFERED_WINDOWS),
+    })
+    .default({}),
 });
 export type AgentConfig = z.infer<typeof AgentConfigSchema>;
 

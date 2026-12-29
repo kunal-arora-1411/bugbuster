@@ -6,6 +6,7 @@ import type {
   DropCounters,
   EnvelopeItem,
   FoldDelta,
+  HostMetrics,
   Priority,
   LogEntry,
   RouteDelta,
@@ -23,12 +24,13 @@ import {
 import { mergeFoldDeltas } from "./merge-fold-deltas.js";
 import { mergeRouteDeltas } from "./merge-route-deltas.js";
 import {
+  buildMetricsEnvelope,
   buildOutgoingEnvelope,
   type PrioritizedExemplar,
   type PrioritizedLog,
 } from "./build-outgoing-envelope.js";
 import type { AgentHttpClient } from "./http-client.js";
-import type { DiskSpool } from "./spool.js";
+import { countItems, type DiskSpool } from "./spool.js";
 
 // Read from this package's own package.json (one level up from both src/ and dist/) so the version
 // the backend sees can never drift from the version that was published.
@@ -47,11 +49,32 @@ const DEFAULT_MAX_BATCH_BYTES = 512 * 1024; // matches the SDK's flushMaxBatchBy
 const KEEP_PRIORITY = 3;
 const HARD_CAP_FACTOR = 2;
 
+/** Where host metrics summaries wait to be sent (host-metrics.ts). */
+export interface MetricsQueue {
+  /** Every finished summary, oldest first; the queue is empty afterwards. */
+  take(): HostMetrics[];
+  /** Puts back summaries that could not be sent. */
+  restore(items: readonly HostMetrics[]): void;
+  /** Stops collecting; called by UdsServer.stop() before the final flush. */
+  stop?(): void;
+}
+
 export interface UdsServerOptions {
   socketPath: string;
   httpClient: AgentHttpClient;
   spool?: DiskSpool;
   flushIntervalMs?: number;
+  /**
+   * Host metrics to send with each flush, in their own request after everything else. Never
+   * spooled: a summary that cannot be sent goes back to the queue, which bounds itself.
+   */
+  metrics?: MetricsQueue;
+  /**
+   * The client metrics are sent with, with a circuit breaker of its own. A quiet host sends only
+   * metrics, so while the backend is down their failures alone would open a shared breaker, and the
+   * next error would be refused. startAgent always gives one; without it, `httpClient` is used.
+   */
+  metricsHttpClient?: AgentHttpClient;
   /**
    * Soft cap on log lines held between flushes (default 50,000). Past it, debug/info lines are
    * shed first; warn/error lines are kept until twice the cap. Every shed line is counted into the
@@ -89,6 +112,8 @@ export class UdsServer {
   private pendingLogs: PrioritizedLog[] = [];
   private pendingLogBytes = 0;
   private droppedLogs = 0;
+  /** Items discarded since start: shed log lines, and batches lost with no spool to keep them. */
+  private droppedItemsTotal = 0;
   private timer?: NodeJS.Timeout;
   /** Connected SDKs, kept open (protocol 2) or writing one batch (protocol 1). */
   private readonly sockets = new Set<Socket>();
@@ -261,10 +286,26 @@ export class UdsServer {
     const bytes = Buffer.byteLength(JSON.stringify(log.payload), "utf8");
     if (this.pendingLogs.length >= countCap || this.pendingLogBytes + bytes > byteCap) {
       this.droppedLogs++;
+      this.droppedItemsTotal++;
       return;
     }
     this.pendingLogs.push(log);
     this.pendingLogBytes += bytes;
+  }
+
+  /** Items waiting for the next flush: folds, example events, route groups and log lines. */
+  get queuedItems(): number {
+    return (
+      this.pendingFolds.length +
+      this.pendingExemplars.length +
+      this.pendingRoutes.length +
+      this.pendingLogs.length
+    );
+  }
+
+  /** Items this Agent discarded since it started (the disk spool counts its own). */
+  get droppedItems(): number {
+    return this.droppedItemsTotal;
   }
 
   /** Where this Agent listens. */
@@ -290,6 +331,7 @@ export class UdsServer {
    */
   async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
+    this.options.metrics?.stop?.();
     const half = (this.options.stopTimeoutMs ?? 10_000) / 2;
     const closed = new Promise<void>((resolve) => this.server.close(() => resolve()));
     // Kept connections never end on their own: ask each SDK to finish. It sends what it has
@@ -316,17 +358,93 @@ export class UdsServer {
   private async flushOnce(): Promise<void> {
     // Replay anything spooled from a previous failed send first, so retried batches go out
     // before newer data — best-effort ordering, not a strict guarantee at pilot scale.
-    if (this.options.spool) {
-      const spooled = await this.options.spool.drainAll();
-      for (const payload of spooled) {
-        try {
-          this.applyResult(await this.options.httpClient.send(payload));
-        } catch {
-          await this.options.spool.write(payload); // still down — re-spool and try again later
-        }
-      }
+    if (this.options.spool) await this.replaySpool(this.options.spool);
+
+    // Errors and logs first, then the host metrics in a request of their own. A host with no
+    // traffic still has metrics, so an idle Agent keeps reporting.
+    const payloads = this.takePendingPayloads();
+    const metrics = this.options.metrics?.take() ?? [];
+
+    let failed = false;
+    for (const payload of payloads) {
+      if (await this.trySend(payload)) continue;
+      failed = true;
+      if (this.options.spool) await this.options.spool.write(payload);
+      // no spool configured: batch is lost, matching the SDK's own documented behavior when its
+      // transport fails — a counted drop, not a crash.
+      else this.droppedItemsTotal += countItems(payload);
     }
 
+    if (metrics.length > 0) await this.sendMetrics(metrics, failed);
+  }
+
+  /**
+   * Sends the spooled batches, oldest first, deleting each only once the backend has accepted it.
+   * Skipped while the circuit breaker is open, and stopped when it opens partway: every send
+   * would be refused, so the batches are left on disk untouched.
+   *
+   * Before, each flush emptied the spool into memory and wrote back every batch that failed. While
+   * the breaker was open that was every batch, on every flush, and each write lists the whole spool
+   * to apply the byte cap, so one flush took seconds once a long outage had spooled hundreds of
+   * batches. The rewrite also gave each batch a fresh timestamp, so its TTL never ran out, and an
+   * Agent stopped during it lost the batches not yet written back.
+   *
+   * A batch is deleted just after it is accepted, so an Agent killed between the two sends it again
+   * on restart.
+   */
+  private async replaySpool(spool: DiskSpool): Promise<void> {
+    const client = this.options.httpClient;
+    if (client.refusing) return;
+    for (const path of await spool.pending()) {
+      if (client.refusing) return;
+      const payload = await spool.read(path);
+      if (payload === undefined) continue;
+      if (await this.trySend(payload)) await spool.remove(path);
+    }
+  }
+
+  /**
+   * True when the backend accepted the batch. A send the open circuit breaker refused
+   * (`attempted: false`) is a failure like any other: before, it was treated as sent, so during an
+   * outage long enough to open the breaker new batches were neither sent nor spooled, and the
+   * spool replay emptied the spool into nothing.
+   */
+  private async trySend(payload: Buffer): Promise<boolean> {
+    try {
+      const result = await this.options.httpClient.send(payload);
+      if (!result.attempted) return false;
+      this.applyResult(result);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Metrics go back to their queue on any failure, including a send the circuit breaker refused
+   * (`attempted: false`), and are not even tried when the errors of the same flush just failed:
+   * the backend is down, and a metrics request must not add to its failures.
+   */
+  private async sendMetrics(metrics: HostMetrics[], backendDown: boolean): Promise<void> {
+    const queue = this.options.metrics!;
+    if (backendDown) {
+      queue.restore(metrics);
+      return;
+    }
+    try {
+      const client = this.options.metricsHttpClient ?? this.options.httpClient;
+      const result = await client.send(
+        encodeEnvelope(buildMetricsEnvelope(metrics, AGENT_VERSION)),
+      );
+      if (!result.attempted) queue.restore(metrics);
+      else this.applyResult(result);
+    } catch {
+      queue.restore(metrics);
+    }
+  }
+
+  /** Everything held for the backend, as bounded request bodies, taken off the pending lists. */
+  private takePendingPayloads(): Buffer[] {
     if (
       this.pendingFolds.length === 0 &&
       this.pendingRoutes.length === 0 &&
@@ -334,7 +452,7 @@ export class UdsServer {
       this.pendingLogs.length === 0 &&
       this.droppedLogs === 0
     ) {
-      return;
+      return [];
     }
 
     const foldPriorityByFingerprint = new Map<string, Priority>();
@@ -400,16 +518,7 @@ export class UdsServer {
     this.pendingLogs = [];
     this.pendingLogBytes = 0;
     this.droppedLogs = 0;
-
-    for (const payload of payloads) {
-      try {
-        this.applyResult(await this.options.httpClient.send(payload));
-      } catch {
-        if (this.options.spool) await this.options.spool.write(payload);
-        // no spool configured: batch is lost, matching the SDK's own documented behavior when its
-        // transport fails — a counted drop, not a crash.
-      }
-    }
+    return payloads;
   }
 }
 

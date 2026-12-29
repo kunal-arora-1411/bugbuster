@@ -1,6 +1,6 @@
 # @bugbusterhq/dashboard
 
-A read-only viewer for issues, logs and request routes against the Query API (`docs/api.md`). Still no auth flow, no settings,
+A read-only viewer for issues, logs, request routes and host metrics against the Query API (`docs/api.md`). Still no auth flow, no settings,
 no build step, no framework — matching this project's own "build for validated need" principle
 (see `docs/architecture/ingest-pipeline.md` §10) — but the single HTML file now carries real
 day-to-day triage UX rather than a bare table + JSON dump, since that's a need real usage of this
@@ -62,6 +62,13 @@ title (`Issues · Acme Checkout — BugBuster`), so it is always clear whose dat
   the same requests, a symptom's row says *caused by …*, and its detail shows the likely root cause
   (one click opens it), what caused this issue, and what it led to, each with a count and share.
   Hidden for issues with no links, and against an older backend.
+- **Hosts at the time** (`GET /metrics/hosts`, `GET /metrics`): CPU and memory over the issue's
+  window (a little padded, at most the last 24 hours before it was last seen) for up to five hosts
+  that reported then (the ones heard from most recently, saying "5 of N" when there are more),
+  with each one's fullest disk and whether it rebooted. Errors don't record their host yet, so
+  these are lined up by time only, and the block says the host that failed may not be listed (it
+  may run without the Agent). Hidden when no host reported in the window, and against an older
+  backend. *Copy issue* includes the same, and waits at most 2 s for it.
 - **Copy issue** copies everything above as one Markdown report, to paste into an AI coding agent
   or a ticket.
 - Every count shows whether it is exact or a sampled estimate (Appendix A's FIDELITY invariant:
@@ -108,11 +115,27 @@ request.
   `fields.kept`, but `GET /logs` cannot filter on fields yet. The detail says so.
 - A backend from before routes existed answers 404; the view says the backend needs updating.
 
+## Hosts view
+
+A fourth tab (`#hosts` is linkable) for host metrics, which the Agent reports on its own (CPU,
+memory, disk and uptime; see `packages/agent/README.md`).
+
+- `GET /metrics/hosts`: one row per host, most recently heard from first, with its latest minute:
+  CPU (average, with the highest reading in the tooltip), memory in use, the fullest disk and
+  uptime. A host not heard from for 5 minutes is marked *Not reporting*; values of 90% or more are
+  red.
+- Click a row for its detail **inline, under the row** (click again or press Esc to close): the
+  same figures, and sparklines over the chosen range (`GET /metrics`) for CPU, memory in use,
+  load, swap, each disk, uptime (a drop is a reboot), and the Agent's own queue and drops. Each
+  point is the highest reading of its step, so a short spike stays visible; hover for the time,
+  the value and the average.
+- A backend from before host metrics answers 404; the view says the backend needs updating.
+
 Everything from the wire is rendered as text, never HTML — a log line is untrusted input, and a line
 containing `<img onerror=...>` shows up literally.
 
 ## What it deliberately doesn't do
 
-No live updates for issues or routes (only the Logs view's Live tail), no multi-org switcher, and no
+No live updates for issues, routes or hosts (only the Logs view's Live tail), no multi-org switcher, and no
 write or management actions: organizations and keys are managed on the backend's `/admin` page.
 Reasonable next additions once someone is using this daily and asking for them specifically.

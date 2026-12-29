@@ -347,9 +347,9 @@
   .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
   /* ---- routes: grouped request logs ---- */
-  tr.route { cursor: pointer; }
-  tr.route:hover td { background: color-mix(in srgb, var(--raised) 70%, transparent); }
-  tr.route.selected td { background: var(--active); }
+  tr.route, tr.host { cursor: pointer; }
+  tr.route:hover td, tr.host:hover td { background: color-mix(in srgb, var(--raised) 70%, transparent); }
+  tr.route.selected td, tr.host.selected td { background: var(--active); }
   td.num { white-space: nowrap; }
   .route-name { display: block; max-width: 100%; height: auto; padding: 0; border: none; background: none; text-align: left; font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
   .route-name:hover { background: none; }
@@ -362,6 +362,13 @@
   .spark svg { display: block; width: 100%; height: 48px; overflow: visible; touch-action: none; }
   .spark .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
   .route-note { color: var(--muted); font-size: var(--fs-small); max-width: 72ch; }
+
+  /* ---- hosts: host metrics from the Agent ---- */
+  .host-ctx + .host-ctx { margin-top: 20px; }
+  .host-ctx h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 500; }
+  .host-ctx h4 .mono { overflow-wrap: anywhere; }
+  .host-ctx h4 .muted { font-weight: 400; font-size: var(--fs-small); white-space: nowrap; }
+  .route-note + .host-ctx { margin-top: 16px; }
 
   /* ---- connection (first run in the sheet; afterwards in a dialog) ---- */
   .connect { display: grid; gap: 16px; max-width: 440px; }
@@ -443,7 +450,7 @@
     .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .figures > div:nth-child(3) { border-left: none; }
     .figures > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
-    .col-p50, .col-p99 { display: none; }
+    .col-p50, .col-p99, .col-seen, .col-uptime { display: none; }
     .spark-grid { grid-template-columns: minmax(0, 1fr); }
     .log-head { display: none; }
     .log-row { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 4px; padding: 10px 4px; }
@@ -461,6 +468,7 @@
   <symbol id="i-issues" viewBox="0 0 16 16"><path d="M8 1.75 14.5 13.5h-13L8 1.75Z M8 6v3.5 M8 11.4v.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-logs" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h7M2.5 12.5h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-routes" viewBox="0 0 16 16"><path d="M2.5 3.5h3.5l4 9h3.5M2.5 12.5h3.5l1.6-3.6M10 3.5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-hosts" viewBox="0 0 16 16"><path d="M2.5 2.5h11v4.5h-11Z M2.5 9h11v4.5h-11Z M5 4.75h.01 M5 11.25h.01" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-settings"viewBox="0 0 16 16"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3v3M6 10v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -482,6 +490,7 @@
       <a href="#issues" id="tab-issues" data-view="issues" aria-current="page"><svg width="16" height="16" aria-hidden="true"><use href="#i-issues"/></svg>Issues</a>
       <a href="#logs" id="tab-logs" data-view="logs"><svg width="16" height="16" aria-hidden="true"><use href="#i-logs"/></svg>Logs</a>
       <a href="#routes" id="tab-routes" data-view="routes"><svg width="16" height="16" aria-hidden="true"><use href="#i-routes"/></svg>Routes</a>
+      <a href="#hosts" id="tab-hosts" data-view="hosts"><svg width="16" height="16" aria-hidden="true"><use href="#i-hosts"/></svg>Hosts</a>
     </nav>
     <div class="side-foot">
       <div class="label" id="themeLabel">Theme</div>
@@ -499,6 +508,7 @@
       <a href="#issues" data-view="issues" aria-current="page">Issues</a>
       <a href="#logs" data-view="logs">Logs</a>
       <a href="#routes" data-view="routes">Routes</a>
+      <a href="#hosts" data-view="hosts">Hosts</a>
     </nav>
     <button class="icon-btn" id="phoneSettingsBtn" aria-label="Settings"><svg width="18" height="18" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </header>
@@ -637,6 +647,42 @@
         <tbody id="routesBody"></tbody>
       </table>
       <div class="empty" id="routesEmpty" hidden></div>
+    </section>
+
+    <section id="view-hosts" aria-labelledby="hostsTitle" hidden>
+      <div class="titlerow">
+        <div>
+          <h1 id="hostsTitle">Hosts</h1>
+          <p class="sub" id="hostsSummary">CPU, memory and disk of every host running the Agent, most recently heard from first.</p>
+        </div>
+        <div class="actions">
+          <span class="fresh" id="hostsFresh"></span>
+          <button id="hostsRefreshBtn">Refresh</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <select id="hostRange" aria-label="Time range of a host’s history">
+          <option value="60">Last hour</option>
+          <option value="360" selected>Last 6 hours</option>
+          <option value="1440">Last 24 hours</option>
+          <option value="10080">Last 7 days</option>
+        </select>
+      </div>
+      <div class="status" id="hostsStatus" role="status" aria-live="polite"></div>
+      <table id="hostsTable" hidden>
+        <thead>
+          <tr>
+            <th style="width:32%">Host</th>
+            <th class="col-seen">Last seen</th>
+            <th class="num">CPU</th>
+            <th class="num">Memory in use</th>
+            <th class="num">Fullest disk</th>
+            <th class="num col-uptime">Uptime</th>
+          </tr>
+        </thead>
+        <tbody id="hostsBody"></tbody>
+      </table>
+      <div class="empty" id="hostsEmpty" hidden></div>
     </section>
   </main>
 </div>
@@ -1308,7 +1354,7 @@
   async function showDetail(issue) {
     selectedFingerprint = issue.fingerprint;
     // Everything this detail loads, kept so "Copy issue" can put all of it in one report.
-    const state = { issue, exemplars: null, exemplarsError: "", trail: null, causes: null };
+    const state = { issue, exemplars: null, exemplarsError: "", trail: null, causes: null, hosts: null };
     const detail = el("div", "detail");
     detail.setAttribute("role", "region");
     detailRow = el("tr", "detail-row");
@@ -1368,6 +1414,11 @@
     }
     durBlock.appendChild(pcts);
     detail.appendChild(durBlock);
+
+    // Filled in once the backend answers; stays hidden when no host reported in the issue's window.
+    const hostsBlock = el("section", "block");
+    hostsBlock.hidden = true;
+    detail.appendChild(hostsBlock);
 
     const top5 = (issue.topEndpoints && issue.topEndpoints.top) || [];
     const other = (issue.topEndpoints && issue.topEndpoints.other) || 0;
@@ -1445,6 +1496,7 @@
         if (selectedFingerprint === issue.fingerprint) renderCauses(causeBlock, graph);
       })
       .catch(() => { /* an older backend, or a failure: the block simply stays hidden */ });
+    const hostsLoaded = loadIssueHosts(issue, hostsBlock, state);
 
     try {
       const data = await api("/issues/" + encodeURIComponent(issue.fingerprint) + "/exemplars");
@@ -1467,6 +1519,8 @@
       evList.appendChild(el("p", "muted", "Couldn’t load the example events. " + err.message));
     } finally {
       await causesLoaded;
+      // Host context is optional: on a slow backend, copy without it rather than wait.
+      await Promise.race([hostsLoaded, new Promise((resolve) => setTimeout(resolve, COPY_HOSTS_WAIT_MS))]);
       finishLoading();
     }
   }
@@ -1548,6 +1602,19 @@
       if (g.rootCause) out.push("- **Likely root cause:** " + name(g.rootCause.issue));
       for (const e of g.causedBy || []) out.push("- **Caused by:** " + name(e.issue) + " — " + fmtNum(e.count) + " times, " + pct(e.share) + " of this issue");
       for (const e of g.caused || []) out.push("- **Led to:** " + name(e.issue) + " — " + fmtNum(e.count) + " times, " + pct(e.share) + " of that issue");
+      out.push("");
+    }
+
+    if (state.hosts && state.hosts.length) {
+      out.push("## Hosts at the time");
+      const shown = state.hosts.length < state.hostsTotal
+        ? fmtNum(state.hosts.length) + " of the " + fmtNum(state.hostsTotal) + " hosts"
+        : "The " + plural(state.hosts.length, "host");
+      out.push(shown + " that reported metrics from " + when(state.hostsFrom) + " to " + when(state.hostsTo) +
+        (state.hosts.length < state.hostsTotal ? ", the ones heard from most recently" : "") +
+        ". Errors don’t record their host yet, so these are lined up by time only: the host that failed may not be listed, for instance if it runs without the BugBuster Agent.", "");
+      out.push("| Host | CPU, highest | Memory in use, highest | Fullest disk | Rebooted |", "|---|---:|---:|---:|---|");
+      for (const h of state.hosts) out.push("| `" + h.host + "` | " + fmtPct(h.cpuMax) + " | " + fmtPct(h.memMax) + " | " + (h.disk ? fmtPct(h.disk.used) + " (`" + h.disk.path + "`)" : "—") + " | " + (h.rebooted ? "yes" : "no") + " |");
       out.push("");
     }
 
@@ -1709,8 +1776,12 @@
   const TAIL_PAGE_LIMIT = 500;
   const TAIL_MAX_PAGES = Math.ceil(MAX_LINES / TAIL_PAGE_LIMIT); // more than that would be trimmed anyway
 
-  const VIEWS = ["issues", "logs", "routes"];
-  const viewFromHash = () => (location.hash === "#logs" ? "logs" : location.hash === "#routes" ? "routes" : "issues");
+  const VIEWS = ["issues", "logs", "routes", "hosts"];
+  const VIEW_TITLES = { issues: "Issues", logs: "Logs", routes: "Routes", hosts: "Hosts" };
+  const viewFromHash = () => {
+    const v = location.hash.slice(1);
+    return v === "logs" || v === "routes" || v === "hosts" ? v : "issues";
+  };
   let currentView = "issues";
   let logs = [];                 // newest first
   let seenLogIds = new Set();
@@ -1745,6 +1816,9 @@
     } else if (view === "routes") {
       stopTail();
       if (!routesRequested) { routesRequested = true; loadFacets(); loadRoutes(); }
+    } else if (view === "hosts") {
+      stopTail();
+      if (!hostsRequested) { hostsRequested = true; loadHosts(); }
     } else {
       stopTail();
       // Opening the page straight at #logs never loaded issues; do it the first time they're shown.
@@ -1755,7 +1829,7 @@
   /** "Issues · Checkout API — BugBuster": which app a tab shows, readable from the tab strip. */
   function updateTitle() {
     const a = activeApp();
-    document.title = a ? (currentView === "logs" ? "Logs" : "Issues") + " · " + appName(a) + " — BugBuster" : "BugBuster";
+    document.title = a ? (VIEW_TITLES[currentView] || "Issues") + " · " + appName(a) + " — BugBuster" : "BugBuster";
   }
 
   // A different app (or none): forget everything the old one loaded, at once, so none of its data
@@ -1793,6 +1867,11 @@
     routesRequested = false; routes = []; closeRouteDetail(false);
     routeFacets.services.clear(); routeFacets.environments.clear();
     $("routeService").value = ""; $("routeEnv").value = "";
+
+    hostsRequested = false; hostsReqSeq++; hosts = []; hostsTruncated = false; closeHostDetail(false);
+    $("hostsBody").textContent = ""; $("hostsTable").hidden = true; $("hostsEmpty").hidden = true;
+    $("hostsFresh").textContent = ""; setHostsStatus("");
+    $("hostsSummary").textContent = "CPU, memory and disk of every host running the Agent, most recently heard from first.";
 
     renderAppChrome();
     setView(currentView, { keepHash: true });
@@ -2192,7 +2271,6 @@
 
   async function loadRoutes() {
     const seq = ++routesReqSeq;
-    saveConnection();
     setRoutesStatus("Loading routes…");
     try {
       const data = await api("/routes?" + routeParams({ limit: ROUTES_LIMIT }).toString());
@@ -2427,8 +2505,10 @@
    * A single-series line over time, with a hover readout. One measure per chart (requests and
    * latency are different units, so they get one each, never two axes on one). `flagOf` marks
    * steps with a tick on the baseline (used for steps that had 5xx answers), with a label saying so.
+   * `opts.ceiling` sets the top of the scale (100 for a percentage, so 5% does not fill the chart);
+   * `opts.detail(point)` adds to the hover readout.
    */
-  function sparkline(label, points, valueOf, format, flagOf) {
+  function sparkline(label, points, valueOf, format, flagOf, opts) {
     const NS = "http://www.w3.org/2000/svg";
     const make = (tag, attrs, style) => {
       const e = document.createElementNS(NS, tag);
@@ -2445,9 +2525,10 @@
     const W = Math.max(points.length - 1, 1);
     const H = 40;
     const present = values.filter((v) => typeof v === "number");
-    const max = present.length ? Math.max(...present) : 0;
+    const peak = present.length ? Math.max(...present) : 0;
+    const max = Math.max(peak, (opts && opts.ceiling) || 0);
     const y = (v) => (H - 1 - (max > 0 ? (v / max) * (H - 4) : 0)).toFixed(2);
-    const idle = present.length ? "peak " + format(max) : "no data";
+    const idle = present.length ? "peak " + format(peak) : "no data";
     read.textContent = idle;
 
     const svg = make("svg", { viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", role: "img",
@@ -2464,12 +2545,16 @@
     // A step with no value (no requests, so no latency) breaks the line instead of joining across it.
     let d = "";
     let pen = false;
+    const isNum = (v) => typeof v === "number";
     values.forEach((v, i) => {
-      if (typeof v !== "number") { pen = false; return; }
+      if (!isNum(v)) { pen = false; return; }
       d += (pen ? "L" : "M") + i + " " + y(v) + " ";
+      // A value with no neighbour (one minute of data in a long range) would draw nothing: make it
+      // a dot, a line too short to see whose round caps show.
+      if (!pen && values.length > 1 && !isNum(values[i + 1])) d += "L" + (i + W / 1000) + " " + y(v) + " ";
       pen = true;
     });
-    if (values.length === 1 && typeof values[0] === "number") d += "L1 " + y(values[0]);
+    if (values.length === 1 && isNum(values[0])) d += "L1 " + y(values[0]);
     svg.appendChild(make("path", { d: d.trim() || "M0 0", fill: "none", "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round", "stroke-linecap": "round" }, { stroke: "var(--accent)", strokeWidth: "2px" }));
     const cursor = make("line", { x1: 0, y1: 0, x2: 0, y2: H, "vector-effect": "non-scaling-stroke", visibility: "hidden" }, { stroke: "var(--muted)", strokeWidth: "1px" });
     svg.appendChild(cursor);
@@ -2480,7 +2565,9 @@
       cursor.setAttribute("x1", i); cursor.setAttribute("x2", i);
       cursor.setAttribute("visibility", "visible");
       const v = values[i];
+      const extra = opts && opts.detail && typeof v === "number" ? opts.detail(points[i]) : "";
       read.textContent = shortTime(points[i].t) + " · " + (typeof v === "number" ? format(v) : "—") +
+        (extra ? " · " + extra : "") +
         (flagOf && flagOf(points[i]) ? " · " + plural(points[i].serverErrors, "5xx", "5xx") : "");
     });
     svg.addEventListener("pointerleave", () => { cursor.setAttribute("visibility", "hidden"); read.textContent = idle; });
@@ -2525,6 +2612,347 @@
     });
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && currentView === "routes" && selectedRouteKey && !$("connDialog").open) closeRouteDetail(); });
+
+  /* =============================================================================================
+     Hosts: host metrics from the Agent (GET /metrics/hosts, GET /metrics). The Agent samples each
+     host every 15 s and sends one summary per minute, each gauge as min, average and max; a step
+     of several minutes keeps the lowest min and the highest max, so a short spike stays visible.
+     ============================================================================================= */
+  const HOST_STALE_MS = 5 * 60000;   // a host silent this long is marked as not reporting
+  const ISSUE_HOSTS_MAX = 5;         // hosts shown on an issue
+  const ISSUE_HOSTS_PAD_MS = 10 * 60000;
+  const ISSUE_HOSTS_SPAN_MS = 24 * 3600000;
+  const COPY_HOSTS_WAIT_MS = 2000;   // longest "Copy issue" waits for the hosts block
+  let hosts = [];
+  let hostsRequested = false;    // has the Hosts view fetched yet (it loads when first shown)
+  let hostsReqSeq = 0;           // discards a slow response that a newer load has overtaken
+  let hostsTruncated = false;
+  let selectedHost = null;
+  let hostDetailRow = null;
+
+  /** Bytes as people read them: "512 MB", "7.8 GB". */
+  function fmtBytes(n) {
+    if (typeof n !== "number") return "—";
+    const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+    let v = n, i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)) + " " + units[i];
+  }
+  const fmtPct = (v) => (typeof v === "number" ? (v > 0 && v < 10 ? v.toFixed(1) : Math.round(v)) + "%" : "—");
+  function fmtUptime(s) {
+    if (typeof s !== "number") return "—";
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    return d > 0 ? d + "d " + h + "h" : h > 0 ? h + "h " + m + "m" : m + "m";
+  }
+  // "In use" is what is not available: the most in use in a step comes from its lowest available.
+  const memUsedPct = (p, which) => (p.memory && p.memory.totalBytes > 0
+    ? (1 - p.memory.availableBytes[which || "min"] / p.memory.totalBytes) * 100 : null);
+  const diskUsedPct = (d, which) => (d.totalBytes > 0 ? (1 - d.freeBytes[which || "min"] / d.totalBytes) * 100 : null);
+  function fullestDisk(p) {
+    let best = null;
+    for (const d of (p && p.disks) || []) {
+      const used = diskUsedPct(d);
+      if (used !== null && (!best || used > best.used)) best = { path: d.path, used };
+    }
+    return best;
+  }
+  const isStale = (h) => Date.now() - Date.parse(h.lastSeen) > HOST_STALE_MS;
+
+  function setHostsStatus(text, isError, retry) {
+    const s = $("hostsStatus");
+    s.textContent = text;
+    s.className = "status" + (isError ? " err" : "");
+    if (retry) {
+      const b = el("button", null, "Try again");
+      b.addEventListener("click", retry);
+      s.appendChild(b);
+    }
+  }
+
+  async function loadHosts() {
+    const seq = ++hostsReqSeq;
+    setHostsStatus("Loading hosts…");
+    try {
+      const data = await api("/metrics/hosts");
+      if (seq !== hostsReqSeq) return;
+      hosts = data.hosts || [];
+      hostsTruncated = !!data.truncated;
+      const open = hosts.find((h) => h.host === selectedHost);
+      closeHostDetail(false);
+      $("hostsFresh").textContent = "Updated " + tf.format(new Date());
+      setHostsStatus("");
+      if (open) showHostDetail(open); else renderHosts();
+    } catch (err) {
+      if (seq !== hostsReqSeq) return;
+      hosts = [];
+      $("hostsTable").hidden = true;
+      $("hostsEmpty").hidden = true;
+      // A backend from before host metrics answers 404 for the whole path.
+      const old = /HTTP 404/.test(err.message);
+      setHostsStatus(old ? "This backend doesn’t store host metrics yet. Update it to see your hosts." : err.message, true, old ? undefined : loadHosts);
+    }
+  }
+
+  function renderHosts() {
+    const s = $("hostsSummary");
+    const stale = hosts.filter(isStale).length;
+    s.textContent = hosts.length === 0
+      ? "CPU, memory and disk of every host running the Agent, most recently heard from first."
+      : plural(hosts.length, "host") + (stale ? ", " + fmtNum(stale) + " not heard from in the last 5 minutes" : "") + "." +
+        (hostsTruncated ? " Showing the 500 heard from most recently." : "") + " Figures are each host’s latest minute.";
+
+    const body = $("hostsBody");
+    body.textContent = "";
+    const empty = $("hostsEmpty");
+    if (hosts.length === 0) {
+      $("hostsTable").hidden = true;
+      empty.hidden = false;
+      empty.textContent = "";
+      empty.appendChild(el("h2", null, "No host has reported metrics yet"));
+      empty.appendChild(el("p", null, "A host appears here within two minutes of running an up-to-date BugBuster Agent, which reports CPU, memory and disk unless BUGBUSTER_AGENT_METRICS is off. Metrics are kept for 7 days."));
+      return;
+    }
+    empty.hidden = true;
+    $("hostsTable").hidden = false;
+
+    for (const h of hosts) {
+      const open = h.host === selectedHost;
+      const l = h.latest || {};
+      const tr = el("tr", "host" + (open ? " selected" : ""));
+      const name = el("td");
+      const btn = el("button", "route-name", h.host);
+      btn.type = "button";
+      btn.setAttribute("aria-expanded", String(open));
+      name.appendChild(btn);
+      if (isStale(h)) {
+        const meta = el("div", "issue-meta");
+        meta.appendChild(el("span", "pill warning", "Not reporting"));
+        name.appendChild(meta);
+      }
+      const seen = el("td", "col-seen", ago(h.lastSeen));
+      seen.title = formatIST(h.lastSeen);
+      const cpu = el("td", "num", l.cpu ? fmtPct(l.cpu.usagePct.avg) : "—");
+      if (l.cpu) {
+        cpu.title = "Average over the minute; highest reading " + fmtPct(l.cpu.usagePct.max) + ", " + plural(l.cpu.cores, "core");
+        if (l.cpu.usagePct.max >= 90) cpu.classList.add("neg");
+      }
+      const memUsed = memUsedPct(l, "avg");
+      const mem = el("td", "num", fmtPct(memUsed));
+      if (l.memory) mem.title = fmtBytes(l.memory.availableBytes.avg) + " available of " + fmtBytes(l.memory.totalBytes);
+      if (memUsed !== null && memUsed >= 90) mem.classList.add("neg");
+      const full = fullestDisk(l);
+      const disk = el("td", "num", full ? fmtPct(full.used) : "—");
+      if (full) {
+        disk.title = full.path;
+        if (full.used >= 90) disk.classList.add("neg");
+      }
+      tr.append(name, seen, cpu, mem, disk, el("td", "num col-uptime", fmtUptime(l.uptimeSeconds)));
+      tr.addEventListener("click", () => (open ? closeHostDetail() : showHostDetail(h)));
+      body.appendChild(tr);
+      if (open && hostDetailRow) body.appendChild(hostDetailRow);
+    }
+  }
+
+  function closeHostDetail(rerender = true) {
+    selectedHost = null;
+    hostDetailRow = null;
+    if (rerender) renderHosts();
+  }
+
+  function showHostDetail(h) {
+    selectedHost = h.host;
+    const l = h.latest || {};
+    const detail = el("div", "detail");
+    detail.setAttribute("role", "region");
+    detail.setAttribute("aria-label", h.host);
+
+    const head = el("div", "detail-head");
+    const top = el("div", "top");
+    top.appendChild(el("h2", "mono", h.host));
+    const actions = el("div", "actions");
+    const close = el("button", "quiet", "Close");
+    close.type = "button";
+    close.addEventListener("click", (e) => { e.stopPropagation(); closeHostDetail(); });
+    actions.appendChild(close);
+    top.appendChild(actions);
+    const facts = ["last reported " + ago(h.lastSeen)];
+    if (l.cpu) facts.push(plural(l.cpu.cores, "core"));
+    if (l.memory) facts.push(fmtBytes(l.memory.totalBytes) + " memory");
+    head.append(top, el("div", "msg", facts.join(" · ")));
+    detail.appendChild(head);
+
+    const figures = el("div", "figures");
+    const fig = (k, v, small) => {
+      const c = el("div");
+      c.appendChild(el("div", "k", k));
+      const value = el("div", "v", v);
+      if (small) value.appendChild(el("small", null, " " + small));
+      c.appendChild(value);
+      figures.appendChild(c);
+    };
+    const full = fullestDisk(l);
+    fig("CPU", l.cpu ? fmtPct(l.cpu.usagePct.avg) : "—", l.cpu ? "max " + fmtPct(l.cpu.usagePct.max) : "");
+    fig("Memory in use", fmtPct(memUsedPct(l, "avg")), l.memory ? fmtBytes(l.memory.availableBytes.avg) + " free" : "");
+    fig("Fullest disk", full ? fmtPct(full.used) : "—", full ? full.path : "");
+    fig("Uptime", fmtUptime(l.uptimeSeconds));
+    detail.appendChild(figures);
+
+    const timeBlock = el("div", "block");
+    const timeH = el("h3", null, "Over time");
+    const stepNote = el("span", "muted", "");
+    timeH.appendChild(stepNote);
+    timeBlock.appendChild(timeH);
+    const sparks = el("div", "spark-grid");
+    sparks.appendChild(el("p", "muted", "Loading…"));
+    timeBlock.appendChild(sparks);
+    detail.appendChild(timeBlock);
+
+    const tr = el("tr", "detail-row");
+    const td = el("td");
+    td.colSpan = 6;
+    td.appendChild(detail);
+    tr.appendChild(td);
+    hostDetailRow = tr;
+    renderHosts();
+    loadHostSeries(h, sparks, stepNote);
+  }
+
+  /** One host's series over `from`..`to` (ms). */
+  async function fetchHostSeries(host, from, to) {
+    const p = new URLSearchParams({ host, to: new Date(to).toISOString() });
+    if (from !== undefined) p.set("from", new Date(from).toISOString());
+    return api("/metrics?" + p.toString());
+  }
+
+  async function loadHostSeries(h, container, stepNote) {
+    const host = h.host;
+    try {
+      const now = Date.now();
+      const data = await fetchHostSeries(host, now - Number($("hostRange").value) * 60000, now);
+      if (selectedHost !== host) return;   // closed, or another host opened meanwhile
+      container.textContent = "";
+      const pts = data.points || [];
+      if (!pts.some((p) => p.samples > 0)) { container.appendChild(el("p", "muted", "No metrics in this time range.")); return; }
+      const step = data.stepSeconds / 60;
+      stepNote.textContent = (step === 1 ? "per minute" : "per " + step + " minutes") + ", highest reading of each";
+      for (const spark of hostSparklines(pts, true)) container.appendChild(spark);
+    } catch (err) {
+      if (selectedHost !== host) return;
+      container.textContent = "";
+      container.appendChild(el("p", "muted", "Couldn’t load the history. " + err.message));
+    }
+  }
+
+  /** CPU and memory always; with `all`, also load, swap, every disk, uptime and the Agent's health. */
+  function hostSparklines(pts, all) {
+    const out = [];
+    out.push(sparkline("CPU", pts, (p) => (p.cpu ? p.cpu.usagePct.max : null), fmtPct, null,
+      { ceiling: 100, detail: (p) => "average " + fmtPct(p.cpu.usagePct.avg) }));
+    out.push(sparkline("Memory in use", pts, (p) => memUsedPct(p), fmtPct, null,
+      { ceiling: 100, detail: (p) => fmtBytes(p.memory.availableBytes.min) + " available at the lowest" }));
+    if (!all) return out;
+    out.push(sparkline("Load, 1 minute", pts, (p) => (p.cpu ? p.cpu.load1.max : null), (v) => v.toFixed(2), null,
+      { detail: (p) => plural(p.cpu.cores, "core") }));
+    if (pts.some((p) => p.memory && p.memory.swapUsedBytes)) {
+      out.push(sparkline("Swap in use", pts, (p) => (p.memory && p.memory.swapUsedBytes ? p.memory.swapUsedBytes.max : null), fmtBytes));
+    }
+    const paths = [...new Set(pts.flatMap((p) => (p.disks || []).map((d) => d.path)))];
+    for (const path of paths) {
+      const diskOf = (p) => (p.disks || []).find((d) => d.path === path);
+      out.push(sparkline("Disk " + path + " in use", pts, (p) => { const d = diskOf(p); return d ? diskUsedPct(d) : null; }, fmtPct, null,
+        { ceiling: 100, detail: (p) => fmtBytes(diskOf(p).freeBytes.min) + " free" }));
+    }
+    out.push(sparkline("Uptime", pts, (p) => p.uptimeSeconds, fmtUptime));
+    out.push(sparkline("Agent queue", pts, (p) => (p.agent ? p.agent.queuedItems.max : null), (v) => plural(Math.round(v), "item"), null,
+      { detail: (p) => fmtBytes(p.agent.spoolBytes.max) + " spooled" }));
+    out.push(sparkline("Dropped by the Agent", pts, (p) => (p.agent ? p.agent.droppedItems : null), (v) => plural(v, "item")));
+    return out;
+  }
+
+  /**
+   * On an issue: every host that reported while it happened, lined up by time only (errors do not
+   * record their host yet). The window is the issue's own, a little padded, and at most the last
+   * 24 hours before it was last seen. Hidden when no host reported then, or the backend is older.
+   */
+  async function loadIssueHosts(issue, block, state) {
+    const last = Date.parse(issue.lastSeen);
+    if (!Number.isFinite(last)) return;
+    const first = Date.parse(issue.firstSeen);
+    const clipped = !Number.isFinite(first) || last - first > ISSUE_HOSTS_SPAN_MS;
+    const from = (clipped ? last - ISSUE_HOSTS_SPAN_MS : first) - ISSUE_HOSTS_PAD_MS;
+    const to = Math.min(last + ISSUE_HOSTS_PAD_MS, Date.now());
+    let found;
+    try {
+      const list = ((await api("/metrics/hosts")).hosts || []).filter((h) => Date.parse(h.lastSeen) >= from);
+      const series = await Promise.all(list.slice(0, ISSUE_HOSTS_MAX).map((h) => fetchHostSeries(h.host, from, to)));
+      found = { total: list.length, series: series.filter((s) => (s.points || []).some((p) => p.samples > 0)) };
+    } catch (_) {
+      return; // an older backend, or a failure: the block simply stays hidden
+    }
+    if (selectedFingerprint !== issue.fingerprint || found.series.length === 0) return;
+
+    state.hostsTotal = found.total;
+    state.hostsFrom = new Date(from).toISOString();
+    state.hostsTo = new Date(to).toISOString();
+    state.hosts = found.series.map((s) => {
+      const pts = s.points.filter((p) => p.samples > 0);
+      const highest = (f) => {
+        const values = pts.map(f).filter((v) => typeof v === "number");
+        return values.length ? Math.max(...values) : null;
+      };
+      let disk = null;
+      for (const p of pts) { const d = fullestDisk(p); if (d && (!disk || d.used > disk.used)) disk = d; }
+      const uptimes = pts.map((p) => p.uptimeSeconds);
+      return {
+        host: s.host,
+        cpuMax: highest((p) => p.cpu && p.cpu.usagePct.max),
+        memMax: highest((p) => memUsedPct(p)),
+        disk,
+        rebooted: uptimes.some((u, i) => i > 0 && u < uptimes[i - 1]),
+      };
+    });
+
+    const h = el("h3", null, "Hosts at the time");
+    h.appendChild(el("span", "muted", shortTime(state.hostsFrom) + " – " + shortTime(state.hostsTo)));
+    block.appendChild(h);
+    const cut = found.total > found.series.length;
+    block.appendChild(el("p", "route-note",
+      (cut ? fmtNum(found.series.length) + " of the " + fmtNum(found.total) + " hosts that reported" : "Hosts that reported") +
+      " while this issue happened" + (clipped ? " (the last 24 hours before it was last seen)" : "") +
+      (cut ? ", the ones heard from most recently" : "") +
+      ". Errors don’t record their host yet, so these are lined up by time only: the host that failed may not be listed, for instance if it runs without the BugBuster Agent."));
+    found.series.forEach((s, i) => {
+      const summary = state.hosts[i];
+      const box = el("div", "host-ctx");
+      const title = el("h4");
+      title.appendChild(el("span", "mono", s.host));
+      const notes = [];
+      if (summary.disk) notes.push("fullest disk " + fmtPct(summary.disk.used) + " (" + summary.disk.path + ")");
+      if (summary.rebooted) notes.push("rebooted in this window");
+      title.appendChild(el("span", "muted", notes.join(" · ")));
+      box.appendChild(title);
+      const grid = el("div", "spark-grid");
+      for (const spark of hostSparklines(s.points, false)) grid.appendChild(spark);
+      box.appendChild(grid);
+      block.appendChild(box);
+    });
+    if (found.total > ISSUE_HOSTS_MAX) {
+      const more = el("button", "link", "See all " + fmtNum(found.total) + " hosts in the Hosts view");
+      more.type = "button";
+      more.addEventListener("click", () => setView("hosts"));
+      const p = el("p");
+      p.appendChild(more);
+      block.appendChild(p);
+    }
+    block.hidden = false;
+  }
+
+  $("hostsRefreshBtn").addEventListener("click", loadHosts);
+  $("hostRange").addEventListener("change", () => {
+    const open = hosts.find((h) => h.host === selectedHost);
+    if (open) showHostDetail(open);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && currentView === "hosts" && selectedHost && !$("connDialog").open) closeHostDetail(); });
 
   /* ---------- connection form: in the sheet on first run, in a dialog afterwards ---------- */
 

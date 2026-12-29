@@ -609,6 +609,349 @@
         "payload"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "metric"
+        },
+        "priority": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            8,
+            9
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "windowStart": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "windowEnd": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "samples": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "uptimeSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cpu": {
+              "type": "object",
+              "properties": {
+                "cores": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "usagePct": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "load1": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "load5": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "load15": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "cores",
+                "usagePct",
+                "load1",
+                "load5",
+                "load15"
+              ],
+              "additionalProperties": false
+            },
+            "memory": {
+              "type": "object",
+              "properties": {
+                "totalBytes": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "availableBytes": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "swapUsedBytes": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "totalBytes",
+                "availableBytes"
+              ],
+              "additionalProperties": false
+            },
+            "disks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "totalBytes": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "freeBytes": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "avg": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "avg",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "path",
+                  "totalBytes",
+                  "freeBytes"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 16
+            },
+            "agent": {
+              "type": "object",
+              "properties": {
+                "queuedItems": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "spoolBytes": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "avg": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "avg",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "droppedItems": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "queuedItems",
+                "spoolBytes",
+                "droppedItems"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "host",
+            "windowStart",
+            "windowEnd",
+            "samples",
+            "uptimeSeconds",
+            "cpu",
+            "memory",
+            "disks",
+            "agent"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "priority",
+        "payload"
+      ],
+      "additionalProperties": false
     }
   ],
   "$schema": "http://json-schema.org/draft-07/schema#"
