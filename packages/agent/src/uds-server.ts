@@ -355,11 +355,8 @@ export class UdsServer {
     if (this.options.spool) {
       const spooled = await this.options.spool.drainAll();
       for (const payload of spooled) {
-        try {
-          this.applyResult(await this.options.httpClient.send(payload));
-        } catch {
-          await this.options.spool.write(payload); // still down — re-spool and try again later
-        }
+        // still down — re-spool and try again later
+        if (!(await this.trySend(payload))) await this.options.spool.write(payload);
       }
     }
 
@@ -370,20 +367,32 @@ export class UdsServer {
 
     let failed = false;
     for (const payload of payloads) {
-      try {
-        const result = await this.options.httpClient.send(payload);
-        if (!result.attempted) failed = true;
-        this.applyResult(result);
-      } catch {
-        failed = true;
-        if (this.options.spool) await this.options.spool.write(payload);
-        // no spool configured: batch is lost, matching the SDK's own documented behavior when its
-        // transport fails — a counted drop, not a crash.
-        else this.droppedItemsTotal += countItems(payload);
-      }
+      if (await this.trySend(payload)) continue;
+      failed = true;
+      if (this.options.spool) await this.options.spool.write(payload);
+      // no spool configured: batch is lost, matching the SDK's own documented behavior when its
+      // transport fails — a counted drop, not a crash.
+      else this.droppedItemsTotal += countItems(payload);
     }
 
     if (metrics.length > 0) await this.sendMetrics(metrics, failed);
+  }
+
+  /**
+   * True when the backend accepted the batch. A send the open circuit breaker refused
+   * (`attempted: false`) is a failure like any other: before, it was treated as sent, so during an
+   * outage long enough to open the breaker new batches were neither sent nor spooled, and the
+   * spool replay emptied the spool into nothing.
+   */
+  private async trySend(payload: Buffer): Promise<boolean> {
+    try {
+      const result = await this.options.httpClient.send(payload);
+      if (!result.attempted) return false;
+      this.applyResult(result);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /**

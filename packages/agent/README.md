@@ -92,9 +92,11 @@ backend keeps them 7 days; see `GET /metrics/hosts` and `GET /metrics` in
   boundary within one flush window keeps only one release's identity. Rare enough at pilot volume
   to not matter; the persisted issue's release history is built from many deltas over time, not
   from this one merge step.
-- **The disk spool has no dedicated automated test yet** — exercised implicitly through the
-  `UdsServer.flush()` failure path, but not covered by its own test file. Not one of the invariants
-  the implementation plan named as blocking; a reasonable next addition.
+- **The disk spool is tested through the Agent, not on its own** — `uds-server-spool.test.ts`
+  covers a batch refused while the circuit breaker is open (spooled, then sent once the backend is
+  back), and `host-metrics.test.ts` its size and eviction counts. A re-spooled batch gets a fresh
+  timestamp, so during a long outage its 24 h TTL restarts with each failed replay; the byte cap is
+  what bounds it then.
 
 ## Testing
 
