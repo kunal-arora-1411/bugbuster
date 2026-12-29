@@ -36,13 +36,19 @@ healthy() {
   return 1
 }
 
-# Points `current` at a release in one step, then restarts the processes from it.
+# 9>&-: a PM2 daemon started here must not keep holding the deploy lock.
+as_pm2() {
+  runuser -u "$PM2_USER" -- env -i HOME="/home/$PM2_USER" PATH=/usr/bin:/bin pm2 "$@" 9>&- </dev/null >/dev/null
+}
+
+# Points `current` at a release in one step, then restarts the processes from it. PM2 cannot restart
+# a process that is waiting to retry after a crash ("Process not found"), so then they start afresh.
 activate() {
   ln -sfn "$1" "$ROOT/current.new"
   mv -T "$ROOT/current.new" "$ROOT/current"
-  # 9>&-: a PM2 daemon started here must not keep holding the deploy lock.
-  runuser -u "$PM2_USER" -- env -i HOME="/home/$PM2_USER" PATH=/usr/bin:/bin \
-    pm2 startOrRestart "$APPS" 9>&- </dev/null >/dev/null
+  as_pm2 startOrRestart "$APPS" 2>/dev/null && return
+  as_pm2 delete "$APPS" 2>/dev/null || true
+  as_pm2 start "$APPS"
 }
 
 on_exit() {

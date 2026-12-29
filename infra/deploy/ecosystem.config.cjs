@@ -1,3 +1,4 @@
+/* global module */
 // The PM2 processes on the server. Installed as /etc/bugbuster/ecosystem.config.cjs.
 // Node reads the backend's settings from backend.env itself, so PM2 never saves the secrets.
 //
