@@ -2192,7 +2192,6 @@
 
   async function loadRoutes() {
     const seq = ++routesReqSeq;
-    saveConnection();
     setRoutesStatus("Loading routes…");
     try {
       const data = await api("/routes?" + routeParams({ limit: ROUTES_LIMIT }).toString());
