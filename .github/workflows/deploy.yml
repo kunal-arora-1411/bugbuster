@@ -1,16 +1,14 @@
 name: Deploy
 
-# Deploys main to the server that runs api., dashboard. and bugbuster.app, once CI has passed on it.
+# Deploys main to the server that runs api., dashboard. and bugbuster.app, once CI has passed on it
+# (ci.yml calls this).
 # To deploy again by hand: Actions > Deploy > Run workflow, on main.
 #
 # The `server` environment holds DEPLOY_HOST, DEPLOY_KNOWN_HOSTS and DEPLOY_SSH_KEY, and only main
 # may use it. The key can do one thing on the server: run infra/deploy/bugbuster-deploy.sh.
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -20,21 +18,13 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
-env:
-  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-
 jobs:
   # Runs dependencies' build code, so it gets no secrets.
   build:
-    # `push`: a pull request from a fork's own `main` also completes CI on a branch called main.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SHA }}
           persist-credentials: false
 
       - uses: pnpm/action-setup@v4
@@ -89,7 +79,7 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=15 "$DEPLOY_HOST" "$SHA" < release.tar.gz
+            -o ServerAliveInterval=15 "$DEPLOY_HOST" "$GITHUB_SHA" < release.tar.gz
 
       - name: Check the public sites
         run: |

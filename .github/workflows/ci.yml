@@ -55,3 +55,11 @@ jobs:
           const s = await MongoMemoryServer.create(); await s.stop();"
 
       - run: pnpm test:integration
+
+  deploy:
+    needs: build-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
