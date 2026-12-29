@@ -358,13 +358,7 @@ export class UdsServer {
   private async flushOnce(): Promise<void> {
     // Replay anything spooled from a previous failed send first, so retried batches go out
     // before newer data — best-effort ordering, not a strict guarantee at pilot scale.
-    if (this.options.spool) {
-      const spooled = await this.options.spool.drainAll();
-      for (const payload of spooled) {
-        // still down — re-spool and try again later
-        if (!(await this.trySend(payload))) await this.options.spool.write(payload);
-      }
-    }
+    if (this.options.spool) await this.replaySpool(this.options.spool);
 
     // Errors and logs first, then the host metrics in a request of their own. A host with no
     // traffic still has metrics, so an idle Agent keeps reporting.
@@ -382,6 +376,31 @@ export class UdsServer {
     }
 
     if (metrics.length > 0) await this.sendMetrics(metrics, failed);
+  }
+
+  /**
+   * Sends the spooled batches, oldest first, deleting each only once the backend has accepted it.
+   * Skipped while the circuit breaker is open, and stopped when it opens partway: every send
+   * would be refused, so the batches are left on disk untouched.
+   *
+   * Before, each flush emptied the spool into memory and wrote back every batch that failed. While
+   * the breaker was open that was every batch, on every flush, and each write lists the whole spool
+   * to apply the byte cap, so one flush took seconds once a long outage had spooled hundreds of
+   * batches. The rewrite also gave each batch a fresh timestamp, so its TTL never ran out, and an
+   * Agent stopped during it lost the batches not yet written back.
+   *
+   * A batch is deleted just after it is accepted, so an Agent killed between the two sends it again
+   * on restart.
+   */
+  private async replaySpool(spool: DiskSpool): Promise<void> {
+    const client = this.options.httpClient;
+    if (client.refusing) return;
+    for (const path of await spool.pending()) {
+      if (client.refusing) return;
+      const payload = await spool.read(path);
+      if (payload === undefined) continue;
+      if (await this.trySend(payload)) await spool.remove(path);
+    }
   }
 
   /**

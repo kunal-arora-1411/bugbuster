@@ -274,7 +274,7 @@ describe("DiskSpool health", () => {
 
     await writeFile(join(dir, "0-old.ndjson"), "1\n2\n3\n");
     now += 10_000; // everything is past its TTL now
-    expect(await spool.drainAll()).toEqual([]);
+    expect(await spool.pending()).toEqual([]);
     expect(spool.droppedItems).toBe(2 + 1 + 3);
   });
 });

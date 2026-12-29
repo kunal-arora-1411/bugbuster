@@ -46,7 +46,8 @@ SDK(s) on this host --UDS--> UdsServer --merge--> AgentHttpClient --HTTPS--> bac
 - **Compression** — plain zstd via Node's native `node:zlib` (no external dependency, no trained
   dictionary yet — see the implementation plan's toolchain notes on why).
 - **Disk spool** (`spool.ts`) — batches that failed to send survive an Agent restart, bounded by a
-  byte cap and TTL.
+  byte cap and TTL. Each flush replays it oldest first, deleting a batch only once the backend has
+  accepted it, and leaves it untouched while the circuit breaker is open.
 - **Host metrics** (`host-metrics.ts`) — see below.
 
 ## Host metrics
@@ -94,9 +95,10 @@ backend keeps them 7 days; see `GET /metrics/hosts` and `GET /metrics` in
   from this one merge step.
 - **The disk spool is tested through the Agent, not on its own** — `uds-server-spool.test.ts`
   covers a batch refused while the circuit breaker is open (spooled, then sent once the backend is
-  back), and `host-metrics.test.ts` its size and eviction counts. A re-spooled batch gets a fresh
-  timestamp, so during a long outage its 24 h TTL restarts with each failed replay; the byte cap is
-  what bounds it then.
+  back), a replay that leaves the spool untouched while the breaker is open, and every batch staying
+  on disk until it is accepted; `host-metrics.test.ts` covers its size and eviction counts. A batch
+  is deleted just after the backend accepts it, so an Agent killed in between sends it again on
+  restart.
 
 ## Testing
 
