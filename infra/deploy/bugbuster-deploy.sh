@@ -8,7 +8,9 @@ set -euo pipefail
 
 ROOT=/opt/bugbuster
 KEEP=3
-SERVICES=(bugbuster-backend bugbuster-landing)
+APPS=/etc/bugbuster/ecosystem.config.cjs
+# The user whose PM2 runs the processes.
+PM2_USER=ubuntu
 
 sha=${1:-}
 if [[ ! $sha =~ ^[0-9a-f]{40}$ ]]; then
@@ -34,11 +36,13 @@ healthy() {
   return 1
 }
 
-# Points `current` at a release in one step, then restarts the services from it.
+# Points `current` at a release in one step, then restarts the processes from it.
 activate() {
   ln -sfn "$1" "$ROOT/current.new"
   mv -T "$ROOT/current.new" "$ROOT/current"
-  systemctl restart "${SERVICES[@]}"
+  # 9>&-: a PM2 daemon started here must not keep holding the deploy lock.
+  runuser -u "$PM2_USER" -- env -i HOME="/home/$PM2_USER" PATH=/usr/bin:/bin \
+    pm2 startOrRestart "$APPS" 9>&- </dev/null >/dev/null
 }
 
 on_exit() {
@@ -54,7 +58,7 @@ on_exit() {
 }
 trap on_exit EXIT
 
-# Unpacked and installed as a user that can read neither the service's secrets nor its files.
+# Unpacked and installed as a user that can read neither the backend's secrets nor its files.
 install -d -m 755 "$ROOT/releases"
 install -d -m 755 -o bugbuster-build -g bugbuster-build "$release"
 as_build() { runuser -u bugbuster-build -- env -i HOME=/var/lib/bugbuster-build PATH=/usr/bin:/bin CI=1 "$@"; }
@@ -63,10 +67,10 @@ as_build nice pnpm --dir "$release" install --prod --frozen-lockfile --ignore-sc
   --filter "@bugbusterhq/backend..." </dev/null
 as_build nice pnpm --dir "$release/landing-page" install --prod --frozen-lockfile --ignore-scripts </dev/null
 
-# The services can read the release but not change it, apart from Next.js's image cache.
+# The processes can read the release but not change it, apart from Next.js's image cache.
 chown -hR root:root "$release"
 chmod -R u+rwX,go+rX,go-w "$release"
-install -d -o bugbuster -g bugbuster "$release/landing-page/.next/cache"
+install -d -o "$PM2_USER" -g "$PM2_USER" "$release/landing-page/.next/cache"
 
 switched=1
 activate "$release"
