@@ -30,8 +30,13 @@
       "description": "Application log lines, stored one by one."
     },
     {
+ feat/deploys-endpoint
+      "name": "Deploys",
+      "description": "Deployment history for an organization."
+
       "name": "Routes",
       "description": "Request logs grouped per route: counts, status codes and latency."
+
     },
     {
       "name": "Ingest",
@@ -785,6 +790,26 @@
         }
       }
     },
+ feat/deploys-endpoint
+    "/deploys": {
+      "get": {
+        "tags": [
+          "Deploys"
+        ],
+        "operationId": "listDeploys",
+        "summary": "List deployments, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum deployments to return. Values above 200 are capped at 200.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+
     "/routes": {
       "get": {
         "tags": [
@@ -842,17 +867,54 @@
               "minimum": 1,
               "maximum": 1000,
               "default": 100
+
             }
           }
         ],
         "responses": {
           "200": {
+feat/deploys-endpoint
+            "description": "The organization's deployments, newest first.",
+
             "description": "Routes, most requested first.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": [
+// feat/deploys-endpoint
+                    "deploys"
+                  ],
+                  "properties": {
+                    "deploys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "version",
+                          "commitSha",
+                          "deployedAt"
+                        ],
+                        "properties": {
+                          "version": {
+                            "type": "string"
+                          },
+                          "commitSha": {
+                            "type": "string"
+                          },
+                          "deployedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+
                     "routes",
                     "truncated"
                   ],
@@ -885,6 +947,7 @@
               }
             }
           },
+
           "401": {
             "description": "Missing or unknown API key.",
             "content": {
@@ -912,6 +975,54 @@
             }
           }
         }
+// feat/deploys-endpoint
+      },
+      "post": {
+        "tags": [
+          "Deploys"
+        ],
+        "operationId": "createDeploy",
+        "summary": "Record a deployment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "commitSha"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Deployment version. Leading and trailing whitespace is trimmed."
+                  },
+                  "commitSha": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Git commit SHA. Leading and trailing whitespace is trimmed."
+                  },
+                  "deployedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Deployment timestamp. Defaults to the current time when omitted."
+                  }
+                }
+              },
+              "example": {
+                "version": "1.2.0",
+                "commitSha": "abc123def456",
+                "deployedAt": "2026-12-12T08:00:00.000Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Deployment recorded successfully.",
+
       }
     },
     "/routes/series": {
@@ -983,11 +1094,33 @@
         "responses": {
           "200": {
             "description": "Oldest first. Empty when the route has no requests in the range.",
+
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": [
+// feat/deploys-endpoint
+                    "deploy"
+                  ],
+                  "properties": {
+                    "deploy": {
+                      "type": "object",
+                      "required": [
+                        "version",
+                        "commitSha",
+                        "deployedAt"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "commitSha": {
+                          "type": "string"
+                        },
+                        "deployedAt": {
+                          "type": "string",
+
                     "stepSeconds",
                     "points"
                   ],
@@ -1024,6 +1157,7 @@
                               "null"
                             ]
                           }
+
                         }
                       }
                     }
@@ -1033,14 +1167,22 @@
             }
           },
           "400": {
+ //feat/deploys-endpoint
+            "description": "The deployment payload is invalid.",
+
             "description": "A required parameter is missing or a date is malformed.",
+
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
                 "example": {
+// feat/deploys-endpoint
+                  "error": "Invalid deploy payload"
+
                   "error": "route is required"
+
                 }
               }
             }
@@ -1070,6 +1212,21 @@
                 }
               }
             }
+//feat/deploys-endpoint
+          },
+          "409": {
+            "description": "A deployment with this version already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Deployment version already exists"
+                }
+              }
+            }
+
           }
         }
       }

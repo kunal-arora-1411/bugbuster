@@ -47,6 +47,9 @@ import { countUnreferencedEvents, deleteUnreferencedEvents } from "./db/maintena
 import { ADMIN_PAGE_HTML } from "./admin-page.js";
 import { computeDirectives } from "./directives.js";
 import { buildOpenApiDocument, SWAGGER_UI_HTML } from "./openapi.js";
+import { z } from "zod";
+
+import { listDeploys, recordDeploy } from "./db/collections/deploys.js";
 
 const CONFIG_VERSION = 1;
 const DEFAULT_ISSUES_LIMIT = 50;
@@ -1084,6 +1087,81 @@ export function registerRoutes(
     }
     await reply.send({ configured: true, ...(await notifier.runAll()) });
   };
+
+// ---- Deploys -------------------------------------------------------------------------------
+  const CreateDeployBodySchema = z.object({
+    version: z.string().trim().min(1),
+    commitSha: z.string().trim().min(1),
+    deployedAt: z
+      .string()
+      .datetime({ offset: true })
+      .transform((value) => new Date(value).toISOString())
+      .optional(),
+  });
+
+  // Create deployment
+  app.post<{ Body: unknown }>("/deploys", async (request, reply) => {
+    const org = await requireOrg(request, reply, controlDb);
+    if (!org) return;
+
+    const parsed = CreateDeployBodySchema.safeParse(request.body ?? {});
+
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "Invalid deploy payload",
+        details: parsed.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const db = await tenants.forOrgDb(org.dbName, org);
+
+    const deploy = {
+      version: parsed.data.version,
+      commitSha: parsed.data.commitSha,
+      deployedAt: parsed.data.deployedAt ?? new Date().toISOString(),
+    };
+
+    try {
+      const inserted = await recordDeploy(db, deploy);
+
+      if (!inserted) {
+        return reply.code(409).send({
+          error: "Deployment version already exists",
+          version: deploy.version,
+        });
+      }
+
+      return reply.code(201).send({ deploy });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
+        return reply.code(409).send({
+          error: "Deployment version already exists",
+          version: deploy.version,
+        });
+      }
+
+      throw error;
+    }
+  });
+
+  // List deployments
+  app.get<{ Querystring: { limit?: string } }>("/deploys", async (request, reply) => {
+    const org = await requireOrg(request, reply, controlDb);
+    if (!org) return;
+
+    const requestedLimit = Number(request.query.limit);
+
+    const limit =
+      Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 200) : 50;
+
+    const db = await tenants.forOrgDb(org.dbName, org);
+    const deploys = await listDeploys(db, limit);
+
+    return reply.send({ deploys });
+  });
 
   // ---- Log archive: the scheduler's entry point -------------------------------------------------
 
