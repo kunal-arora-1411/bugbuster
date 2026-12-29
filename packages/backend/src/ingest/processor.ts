@@ -1,9 +1,11 @@
 import type { Db } from "mongodb";
 import {
   decodeEnvelopeItems,
+  HostMetricsSchema,
   LogEntrySchema,
   RouteDeltaSchema,
   ServiceContextSchema,
+  type HostMetrics,
   type LogEntry,
   type RouteDelta,
   type ServiceContext,
@@ -19,6 +21,7 @@ import { insertExemplar } from "../db/collections/events.js";
 import { insertLogs } from "../db/collections/logs.js";
 import { recordCauseLinks } from "../db/collections/issue-links.js";
 import { applyRouteDeltas } from "../db/collections/routes.js";
+import { applyHostMetrics } from "../db/collections/metrics.js";
 
 /**
  * The one place the JSON parse happens (ingest-pipeline.md §8.1's v1 nuance — see edge.ts).
@@ -46,6 +49,10 @@ export interface ProcessResult {
   processedRoutes: number;
   /** Route items that failed validation and were discarded. */
   rejectedRoutes: number;
+  /** Host metrics documents (one per host per minute) written. */
+  processedMetrics: number;
+  /** Metric items that failed validation and were discarded. */
+  rejectedMetrics: number;
 }
 
 export async function processEnvelope(db: Db, rawBody: Buffer): Promise<ProcessResult> {
@@ -110,6 +117,19 @@ export async function processEnvelope(db: Db, rawBody: Buffer): Promise<ProcessR
   const routes = await applyRouteDeltas(db, validRoutes);
   rejectedRoutes += routes.rejected;
 
+  // Host metrics from the Agent (metric.ts). Validated like routes (the values are served back),
+  // and written before the folds like everything that can fail: a summary replaces its minute's
+  // document, so unlike routes a retried batch writes it again harmlessly.
+  const validMetrics: HostMetrics[] = [];
+  let rejectedMetrics = 0;
+  for (const item of items) {
+    if (item.type !== "metric") continue;
+    const parsed = HostMetricsSchema.safeParse(item.payload);
+    if (parsed.success) validMetrics.push(parsed.data);
+    else rejectedMetrics++;
+  }
+  const processedMetrics = await applyHostMetrics(db, validMetrics);
+
   // Older SDKs send folds without the service, and no SDK sends the environment with a fold; the
   // example events in the same envelope carry both.
   const serviceOfEvent = new Map<string, { name: string; environment: string }>();
@@ -156,6 +176,8 @@ export async function processEnvelope(db: Db, rawBody: Buffer): Promise<ProcessR
     processedLinks,
     processedRoutes: routes.applied,
     rejectedRoutes,
+    processedMetrics,
+    rejectedMetrics,
   };
 }
 

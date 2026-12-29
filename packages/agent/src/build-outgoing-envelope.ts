@@ -4,6 +4,7 @@ import type {
   Envelope,
   EnvelopeItem,
   FoldDelta,
+  HostMetrics,
   LogEntry,
   Priority,
   RouteDelta,
@@ -90,4 +91,20 @@ export function buildOutgoingEnvelope(input: {
   items.push({ type: "meta", priority: 3, payload: mergeDropCounters(input.meta) });
 
   return { sentAt: new Date().toISOString(), sdkVersion: input.agentVersion, items };
+}
+
+/**
+ * Host metrics summaries (metric.ts), in a request of their own: priority 0, the first thing an
+ * overloaded backend may shed, and never in the same body as errors, so they can neither delay
+ * nor enlarge one.
+ */
+export function buildMetricsEnvelope(
+  metrics: readonly HostMetrics[],
+  agentVersion: string,
+): Envelope {
+  return {
+    sentAt: new Date().toISOString(),
+    sdkVersion: agentVersion,
+    items: metrics.map((payload) => ({ type: "metric", priority: 0, payload })),
+  };
 }

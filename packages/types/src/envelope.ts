@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BugBusterEventSchema, ServiceContextSchema } from "./event.js";
 import { FoldDeltaSchema } from "./issue.js";
 import { LogEntrySchema } from "./log.js";
+import { HostMetricsSchema } from "./metric.js";
 import { RouteDeltaSchema } from "./route.js";
 
 /**
@@ -63,6 +64,10 @@ export const EnvelopeItemSchema = z.discriminatedUnion("type", [
   // Request logs, grouped per route per window (see route.ts): counts and a latency histogram.
   // Priority 3, like a fold: aggregate counts, sheddable only under real pressure.
   z.object({ type: z.literal("route"), priority: PrioritySchema, payload: RouteDeltaSchema }),
+  // One host's metrics for one minute, from the Agent (see metric.ts). Priority 0: context for
+  // errors, never worth more than them, so the first thing shed. A backend from before metrics
+  // ignores the type and still accepts the rest of the batch.
+  z.object({ type: z.literal("metric"), priority: PrioritySchema, payload: HostMetricsSchema }),
 ]);
 export type EnvelopeItem = z.infer<typeof EnvelopeItemSchema>;
 

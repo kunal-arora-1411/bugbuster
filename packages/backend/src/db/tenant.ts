@@ -5,6 +5,7 @@ import { ensureEventsIndexes } from "./collections/events.js";
 import { ensureDeploysIndexes } from "./collections/deploys.js";
 import { ensureLogsIndexes, ensureRetentionIndex } from "./collections/logs.js";
 import { ensureRoutesIndexes, ensureRoutesRetentionIndex } from "./collections/routes.js";
+import { ensureMetricsIndexes } from "./collections/metrics.js";
 import { DEFAULT_LOG_RETENTION_DAYS } from "@bugbusterhq/types";
 
 /**
@@ -63,6 +64,8 @@ export class TenantDbResolver {
         ensureLogsIndexes(db, { retentionDays: this.logsTtlDays(org) }),
         // Not archived to S3, so no grace days: request totals expire with the org's retention.
         ensureRoutesIndexes(db, { retentionDays: this.retentionFor(org) }),
+        // Host metrics keep their own fixed retention (METRICS_RETENTION_DAYS), not the org's.
+        ensureMetricsIndexes(db),
       ]);
       this.ensuredIndexes.add(dbName);
     }

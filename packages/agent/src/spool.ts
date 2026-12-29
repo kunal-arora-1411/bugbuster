@@ -14,8 +14,16 @@ export interface SpoolOptions {
   now?: () => number;
 }
 
+/** Items in an NDJSON batch: one per line. */
+export function countItems(payload: Buffer): number {
+  let n = 0;
+  for (const byte of payload) if (byte === 0x0a) n++;
+  return n;
+}
+
 export class DiskSpool {
   private readonly now: () => number;
+  private droppedItemsTotal = 0;
 
   constructor(private readonly options: SpoolOptions) {
     this.now = options.now ?? Date.now;
@@ -35,6 +43,25 @@ export class DiskSpool {
     await writeFile(filename, payload);
   }
 
+  /** Items the spool discarded since start: batches evicted by the byte cap or expired by the TTL. */
+  get droppedItems(): number {
+    return this.droppedItemsTotal;
+  }
+
+  /** Bytes currently held. 0 when the directory does not exist yet. */
+  async sizeBytes(): Promise<number> {
+    const files = await readdir(this.options.dir).catch(() => [] as string[]);
+    const sizes = await Promise.all(
+      files.map((file) =>
+        stat(join(this.options.dir, file)).then(
+          (info) => info.size,
+          () => 0,
+        ),
+      ),
+    );
+    return sizes.reduce((sum, size) => sum + size, 0);
+  }
+
   /** Returns every currently spooled, non-expired batch and removes it from disk. */
   async drainAll(): Promise<Buffer[]> {
     await this.ensureDir();
@@ -47,6 +74,9 @@ export class DiskSpool {
       const expired = this.now() - info.mtimeMs > this.options.ttlMs;
       if (!expired) {
         batches.push(await readFile(path));
+      } else {
+        const payload = await readFile(path).catch(() => undefined);
+        if (payload) this.droppedItemsTotal += countItems(payload);
       }
       await rm(path, { force: true });
     }
@@ -68,6 +98,8 @@ export class DiskSpool {
     let totalBytes = valid.reduce((sum, e) => sum + e.size, 0) + incomingBytes;
     for (const entry of valid) {
       if (totalBytes <= this.options.maxBytes) break;
+      const evicted = await readFile(entry.path).catch(() => undefined);
+      if (evicted) this.droppedItemsTotal += countItems(evicted);
       await rm(entry.path, { force: true });
       totalBytes -= entry.size;
     }
