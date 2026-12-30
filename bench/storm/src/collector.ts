@@ -1,12 +1,12 @@
 import { createServer, type Server } from "node:http";
-import { gunzipSync, gzipSync, zstdDecompressSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync, gzipSync, zstdDecompressSync } from "node:zlib";
 import { decodeEnvelopeItems } from "@bugbusterhq/types";
 
 /**
- * Stands in for both backends: a BugBuster `/ingest` and an OTLP/HTTP `/v1/traces` endpoint on
- * one local server, so neither SDK has a network advantage. It counts what arrives — bytes as
- * sent, bytes once decompressed, and the same bytes gzipped here, so every row can be compared at
- * the same compression — and decodes what it can to count records.
+ * Stands in for every backend: a BugBuster `/ingest`, an OTLP/HTTP `/v1/traces` and a Sentry
+ * `/api/<project>/envelope/` endpoint on one local server, so no SDK has a network advantage. It
+ * counts what arrives — bytes as sent, bytes once decompressed, and the same bytes gzipped here, so
+ * every row can be compared at the same compression — and decodes what it can to count records.
  */
 export interface CollectorStats {
   requests: number;
@@ -36,6 +36,16 @@ export interface CollectorStats {
   routeRequests: number;
   // OpenTelemetry (counted only for OTLP/JSON; protobuf bodies are measured, not decoded)
   spans: number;
+  // Sentry (envelope items)
+  /** Error events received. */
+  sentryErrors: number;
+  /** Traced requests received: transactions (sentry-sdk 2) or span items (3), by item count. */
+  sentryTransactions: number;
+  /** Session records received (Sentry counts requests in per-minute session aggregates). */
+  sentrySessions: number;
+  /** What the SDK reported discarding in its client reports (queue full, rate limited, ...). */
+  sentryDiscardedErrors: number;
+  sentryDiscardedTransactions: number;
 }
 
 const MAX_EXEMPLARS_PER_ISSUE = 6;
@@ -56,6 +66,11 @@ function emptyStats(): CollectorStats {
     routes: 0,
     routeRequests: 0,
     spans: 0,
+    sentryErrors: 0,
+    sentryTransactions: 0,
+    sentrySessions: 0,
+    sentryDiscardedErrors: 0,
+    sentryDiscardedTransactions: 0,
   };
 }
 
@@ -75,6 +90,7 @@ export class Collector {
         const encoding = req.headers["content-encoding"];
         if (encoding === "zstd") raw = zstdDecompressSync(wire);
         else if (encoding === "gzip") raw = gunzipSync(wire);
+        else if (encoding === "br") raw = brotliDecompressSync(wire);
 
         this.stats.requests++;
         this.stats.wireBytes += wire.length;
@@ -88,6 +104,9 @@ export class Collector {
         } else if (req.url?.startsWith("/v1/traces")) {
           if (String(req.headers["content-type"]).includes("json")) this.countOtlpJson(raw);
           res.writeHead(200, { "content-type": String(req.headers["content-type"]) }).end();
+        } else if (/^\/api\/[^/]+\/envelope\/?/.test(req.url ?? "")) {
+          this.countSentry(raw);
+          res.writeHead(200, { "content-type": "application/json" }).end("{}");
         } else {
           res.writeHead(404).end();
         }
@@ -117,6 +136,66 @@ export class Collector {
       } else if (item.type === "meta") {
         const m = item.payload;
         this.stats.bugbusterDropped += m.droppedBufferFull + m.droppedQuota + m.sampledOut;
+      }
+    }
+  }
+
+  /**
+   * A Sentry envelope: a header line, then for each item a header line and its payload, which is
+   * `length` bytes when the header says so, otherwise up to the next newline.
+   */
+  private countSentry(raw: Buffer): void {
+    let at = raw.indexOf(0x0a);
+    if (at < 0) return;
+    at++;
+    while (at < raw.length) {
+      const headerEnd = raw.indexOf(0x0a, at);
+      const headerText = raw.subarray(at, headerEnd < 0 ? raw.length : headerEnd).toString("utf8");
+      if (headerText.trim() === "") {
+        at = headerEnd < 0 ? raw.length : headerEnd + 1;
+        continue;
+      }
+      let header: { type?: string; length?: number };
+      try {
+        header = JSON.parse(headerText) as typeof header;
+      } catch {
+        return; // not ours to judge; bytes are still counted
+      }
+      const start = headerEnd < 0 ? raw.length : headerEnd + 1;
+      let end: number;
+      if (typeof header.length === "number") end = start + header.length;
+      else {
+        const nl = raw.indexOf(0x0a, start);
+        end = nl < 0 ? raw.length : nl;
+      }
+      const payload = raw.subarray(start, end);
+      at = end + 1;
+      if (header.type === "event") this.stats.sentryErrors++;
+      else if (header.type === "transaction") this.stats.sentryTransactions++;
+      else if (header.type === "span") {
+        this.stats.sentryTransactions += (header as { item_count?: number }).item_count ?? 1;
+      } else if (header.type === "session") this.stats.sentrySessions++;
+      else if (header.type === "sessions") {
+        try {
+          const body = JSON.parse(payload.toString("utf8")) as { aggregates?: unknown[] };
+          this.stats.sentrySessions += body.aggregates?.length ?? 0;
+        } catch {
+          // counted as bytes only
+        }
+      } else if (header.type === "client_report") {
+        try {
+          const body = JSON.parse(payload.toString("utf8")) as {
+            discarded_events?: { category: string; quantity: number }[];
+          };
+          for (const d of body.discarded_events ?? []) {
+            if (d.category === "error") this.stats.sentryDiscardedErrors += d.quantity;
+            else if (d.category === "transaction" || d.category === "span") {
+              this.stats.sentryDiscardedTransactions += d.quantity;
+            }
+          }
+        } catch {
+          // counted as bytes only
+        }
       }
     }
   }
