@@ -71,11 +71,12 @@ const routes = {
     if (lang !== "node" && version !== "now") throw new Error(`${lang} has only "now"`);
     const [mode, , , failEvery] = args;
     const flags = profileFlags(`app-${version}-${mode}-failEvery${failEvery}-${Date.now()}`);
-    const [command, before] = {
-      node: [process.execPath, [...flags, "--expose-gc", `${HARNESS}/service.mjs`]],
-      python: [PYTHON, [`${HARNESS}/python/service.py`]],
-      go: [GO_SERVICE, []],
-    }[lang] ?? [];
+    const [command, before] =
+      {
+        node: [process.execPath, [...flags, "--expose-gc", `${HARNESS}/service.mjs`]],
+        python: [PYTHON, [`${HARNESS}/python/service.py`]],
+        go: [GO_SERVICE, []],
+      }[lang] ?? [];
     if (!command) throw new Error(`no service for language ${lang}`);
     const child = spawn(command, [...before, ...args], {
       env: {
