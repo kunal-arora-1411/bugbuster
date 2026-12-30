@@ -1,12 +1,13 @@
 /* global process, console, performance, Buffer, setTimeout, URL, fetch */
 /**
- * The same service and the same load, without telemetry, with BugBuster and with OpenTelemetry,
- * so the difference is what each costs the app. See README.md.
+ * The same service and the same load, without telemetry, with BugBuster, with OpenTelemetry and
+ * (Python) with Sentry, so the difference is what each costs the app. See README.md.
  *
  *   node run.mjs [--lang node|python|go]
  *                [--requests 20000] [--concurrency 32] [--runs 5] [--scenarios clean,some,storm]
  *                [--modes none,bugbuster,bugbuster-agent,bugbuster-logs,bugbuster-agent-logs,
- *                         bugbuster-logs-keepall,bugbuster-grouped,bugbuster-agent-grouped,otel]
+ *                         bugbuster-logs-keepall,bugbuster-grouped,bugbuster-agent-grouped,otel,
+ *                         sentry,sentry-tracing (Python)]
  *                [--configs none,otel,bugbuster@start,bugbuster@now,...] [--docker] [--out file.md]
  *
  * --lang picks the service under test: service.mjs (Node, the default), python/service.py or the Go
@@ -48,6 +49,8 @@ const MODE_LABELS = {
   "bugbuster-grouped": "BugBuster + request logs grouped, direct",
   "bugbuster-agent-grouped": "BugBuster + request logs grouped, via Agent",
   otel: "OpenTelemetry (OTLP/protobuf)",
+  sentry: "Sentry (errors only)",
+  "sentry-tracing": "Sentry + tracing (a transaction per request)",
 };
 /**
  * The languages, and the modes each service has. Python's "-logs" sends the access-log line the
@@ -56,7 +59,7 @@ const MODE_LABELS = {
 const LANGS = {
   node: {
     name: "Node",
-    modes: Object.keys(MODE_LABELS),
+    modes: Object.keys(MODE_LABELS).filter((m) => !m.startsWith("sentry")),
     labels: {},
     delay: "Event-loop delay",
     logs: "Request logs delivered",
@@ -70,6 +73,8 @@ const LANGS = {
       "bugbuster-logs",
       "bugbuster-agent-logs",
       "otel",
+      "sentry",
+      "sentry-tracing",
     ],
     labels: {
       "bugbuster-logs": "BugBuster + log lines, direct",
@@ -87,7 +92,7 @@ const LANGS = {
   },
 };
 /** Modes whose result does not depend on the BugBuster version under test. */
-const VERSIONLESS = new Set(["none", "otel"]);
+const VERSIONLESS = new Set(["none", "otel", "sentry", "sentry-tracing"]);
 
 const args = Object.fromEntries(
   process.argv
@@ -407,9 +412,16 @@ async function runOnce(config, scenario, collector) {
         routes: net.routes + more.routes,
         routeRequests: net.routeRequests + more.routeRequests,
         bugbusterDropped: net.bugbusterDropped + more.bugbusterDropped,
+        sentryErrors: net.sentryErrors + more.sentryErrors,
+        sentryTransactions: net.sentryTransactions + more.sentryTransactions,
+        sentrySessions: net.sentrySessions + more.sentrySessions,
+        sentryDiscardedErrors: net.sentryDiscardedErrors + more.sentryDiscardedErrors,
+        sentryDiscardedTransactions:
+          net.sentryDiscardedTransactions + more.sentryDiscardedTransactions,
       };
     }
-    const counted = sum("eventsAccounted");
+    const sentry = mode.startsWith("sentry");
+    const counted = sentry ? sum("sentryErrors") : sum("eventsAccounted");
     const agentCpuMs = agent ? (await agent.cpuMs()) - agentCpu0 : 0;
     return {
       ...result,
@@ -418,13 +430,21 @@ async function runOnce(config, scenario, collector) {
       sentBytes: net.wireBytes,
       sends: net.requests,
       // OpenTelemetry: error spans its exporter reported sent. BugBuster: occurrences in the folds.
+      // Sentry: error events received.
       counted: otel ? otel.errorsExported : counted,
       expected,
-      // What a backend would store: BugBuster's fold records and kept examples, or one per span.
+      // What a backend would store: BugBuster's fold records and kept examples, one per span, or
+      // Sentry's events, transactions and session aggregates.
       records: otel
         ? otel.exported
-        : sum("folds") + sum("exemplarsStored") + sum("logs") + sum("routes"),
+        : sentry
+          ? sum("sentryErrors") + sum("sentryTransactions") + sum("sentrySessions")
+          : sum("folds") + sum("exemplarsStored") + sum("logs") + sum("routes"),
       spansDropped: otel ? otel.ended - otel.exported : 0,
+      // Sentry's client reports: what its transport dropped (queue full) and said so.
+      sentryLostErrors: sentry ? sum("sentryDiscardedErrors") : 0,
+      sentryLostTransactions: sentry ? sum("sentryDiscardedTransactions") : 0,
+      transactions: sentry ? sum("sentryTransactions") : 0,
       logs: sum("logs"),
       expectedLogs,
       routeRequests: sum("routeRequests"),
@@ -518,7 +538,7 @@ const runtimeOf = Object.values(results)
   .flatMap((rows) => Object.values(rows).flat())
   .find((r) => r.runtime)?.runtime;
 const lines = [
-  `# Overhead (${lang.name}): the same service without telemetry, with BugBuster and with OpenTelemetry`,
+  `# Overhead (${lang.name}): the same service without telemetry, with BugBuster and with ${LANG === "python" ? "OpenTelemetry and Sentry" : "OpenTelemetry"}`,
   "",
   `${REQUESTS.toLocaleString("en-US")} requests per run (after 2,000 warm-up requests, whose errors, spans and records are counted too), ${CONCURRENCY} at a time, ${RUNS} rounds, each setup in a fresh process every round.`,
   "",
@@ -611,6 +631,12 @@ for (const name of scenarios) {
         : `${m(key, "counted").toLocaleString("en-US")} of ${m(key, "expected").toLocaleString("en-US")}` +
           (m(key, "spansDropped") > 0
             ? ` (${m(key, "spansDropped").toLocaleString("en-US")} spans dropped)`
+            : "") +
+          (m(key, "sentryLostErrors") > 0
+            ? ` (${m(key, "sentryLostErrors").toLocaleString("en-US")} dropped, reported)`
+            : "") +
+          (m(key, "sentryLostTransactions") > 0
+            ? `; transactions: ${m(key, "transactions").toLocaleString("en-US")}, ${m(key, "sentryLostTransactions").toLocaleString("en-US")} dropped`
             : ""),
       mode.includes("grouped")
         ? `${m(key, "routeRequests").toLocaleString("en-US")} of ${m(key, "expectedRouted").toLocaleString("en-US")} counted, ${m(key, "logs").toLocaleString("en-US")} full lines`

@@ -1,13 +1,13 @@
 """The example service in Python: the same small orders API as ../service.mjs, doing the same work
 per request and failing the same share of them. run.mjs runs it without telemetry, with BugBuster
-(direct or through a local Agent) and with OpenTelemetry, so the only difference between the runs
-is the telemetry.
+(direct or through a local Agent), with Sentry and with OpenTelemetry, so the only difference
+between the runs is the telemetry.
 
     python service.py <mode> <collectorUrl> <agentSocket> <failEvery> <kinds>
 
-mode:      none | otel | bugbuster | bugbuster-agent, each BugBuster mode optionally with "-logs"
-           (`capture_logs=True`, so the access-log line the app writes for every request is sent):
-           bugbuster-logs, bugbuster-agent-logs
+mode:      none | otel | sentry | sentry-tracing | bugbuster | bugbuster-agent, each BugBuster
+           mode optionally with "-logs" (`capture_logs=True`, so the access-log line the app writes
+           for every request is sent): bugbuster-logs, bugbuster-agent-logs
 failEvery: 0 = no request fails, 10 = every 10th fails, 1 = every request fails
 kinds:     how many different errors the failures are spread over
 
@@ -48,6 +48,7 @@ access_log = logging.getLogger("orders.access")
 
 bb: Any = None
 otel: Any = None
+sentry: Any = None
 
 if mode.startswith("bugbuster"):
     import bugbuster
@@ -64,7 +65,7 @@ if mode.startswith("bugbuster"):
     if not on:
         sys.exit("BugBuster did not start")
     bb = bugbuster
-elif mode == "otel":
+elif mode in ("otel", "sentry", "sentry-tracing"):
     pass  # set up below, once the functions it needs exist
 elif mode != "none":
     sys.exit(f"unknown mode {mode}")
@@ -142,6 +143,83 @@ class OpenTelemetry:
         self._provider.shutdown()
 
 
+class Sentry:
+    """Sentry as its WSGI integration (and so Flask's and Django's) runs it for every request: an
+    isolation scope with the request's details, a session counted for the request, the incoming
+    trace continued and a server span started, which with tracing on (`traces_sample_rate=1.0`)
+    is sent (sentry-sdk 3 sends it as a `span` item, where 2.x sent a transaction). The error is
+    reported with capture_exception, as the integration's error handler does. Every other setting
+    is Sentry's default: the transport's queue holds 100 envelopes, and what does not fit is
+    dropped and counted in a client report.
+
+    Written out by hand, as the integration does it, because the service is not a WSGI app (the
+    OpenTelemetry mode does the same). "sentry" leaves tracing off, as Sentry does by default:
+    errors only, the counterpart of BugBuster's rows. "sentry-tracing" is the counterpart of
+    OpenTelemetry's span per request."""
+
+    def __init__(self, tracing: bool) -> None:
+        import sentry_sdk
+        from sentry_sdk.sessions import track_session
+
+        self._sdk, self._track_session = sentry_sdk, track_session
+        sentry_sdk.init(
+            dsn=collector_url.replace("://", "://public@", 1) + "/1",
+            environment="bench",
+            release="orders-api@1.0.0",
+            traces_sample_rate=1.0 if tracing else None,
+        )
+
+    def handle(self, request: Handler) -> None:
+        sdk = self._sdk
+        with sdk.isolation_scope() as scope, self._track_session(scope, session_mode="request"):
+            scope.clear_breadcrumbs()
+            scope.add_event_processor(self._request_details(request))
+            sdk.continue_trace(dict(request.headers))
+            with sdk.start_span(
+                name="GET /orders/:id",
+                attributes={
+                    "sentry.op": "http.server",
+                    "sentry.origin": "manual",
+                    "sentry.segment.name.source": "route",
+                    "http.request.method": request.command,
+                    "url.path": request.path,
+                    "url.scheme": "http",
+                    "server.address": "127.0.0.1",
+                    "user_agent.original": request.headers.get("user-agent", ""),
+                },
+                parent_span=None,
+            ) as span:
+                status = handle_order(request)
+                span.status = "error" if status >= 400 else "ok"
+                span.set_attribute("http.response.status_code", status)
+
+    @staticmethod
+    def _request_details(request: Handler) -> Any:
+        """What the WSGI integration's event processor adds to an event: the request."""
+        details = {
+            "url": f"http://127.0.0.1{request.path}",
+            "method": request.command,
+            "headers": dict(request.headers),
+            "env": {"REMOTE_ADDR": request.client_address[0]},
+        }
+
+        def processor(event: dict[str, Any], hint: Any) -> dict[str, Any]:
+            event.setdefault("request", {}).update(details)
+            return event
+
+        return processor
+
+    def record_error(self, error: Exception) -> None:
+        self._sdk.capture_exception(error)
+
+    def shutdown(self) -> None:
+        # As at exit: sends what is queued, then the session counts and the client report. Flushed
+        # once first because the report of what was dropped is itself a job on the transport's
+        # queue, and is dropped too, unreported, when the queue is still full (in an outage).
+        self._sdk.flush(60)
+        self._sdk.get_client().close(timeout=60)
+
+
 # --- The app's own work: what every mode pays. ------------------------------------------------
 
 
@@ -186,6 +264,8 @@ def handle_order(request: Handler) -> int:
             bb.capture_exception(error)
         if otel is not None:
             otel.record_error(error)
+        if sentry is not None:
+            sentry.record_error(error)
         status, body = 500, {"error": str(error)}
     request.reply(status, body)
     access_log.info('"%s %s" %d', request.command, request.path, status)
@@ -251,6 +331,8 @@ def control(request: Handler) -> None:
             bb.shutdown(60)
         if otel is not None:
             otel.shutdown()
+        if sentry is not None:
+            sentry.shutdown()
         # Measured after the final flush: work an SDK leaves for the end is still its work.
         final_flush = time.perf_counter() - started
         with measure:
@@ -285,6 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             control(self)
         elif otel is not None:
             otel.handle(self)
+        elif sentry is not None:
+            sentry.handle(self)
         else:
             handle_order(self)
 
@@ -307,6 +391,8 @@ class Server(ThreadingHTTPServer):
 
 if mode == "otel":
     otel = OpenTelemetry()
+elif mode.startswith("sentry"):
+    sentry = Sentry(tracing=mode == "sentry-tracing")
 
 threading.Thread(target=probe, daemon=True).start()
 # BENCH_HOST=0.0.0.0 when the load comes from another container (bench/docker).

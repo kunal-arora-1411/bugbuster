@@ -13,6 +13,19 @@ pnpm bench:stages -- --out stages.md      # step by step, both SDKs (~20 s)
 Latest results: [results.md](results.md) and [stages.md](stages.md) — Intel i5-13500H, Linux (WSL2),
 Node 22.23.4.
 
+For Python, with Sentry as well: [results-python-aws.md](results-python-aws.md), run on 2026-12-23
+on an AWS VM with 4 cores. Read it with this in mind:
+
+- **BugBuster's errors-only rows do nothing per request.** This is bugbuster-sdk 0.2.0, from before
+  the request middleware (#63), which is not measured yet. The fair match for OpenTelemetry's span
+  per request and for Sentry with tracing is "BugBuster + log lines", and a log line still carries
+  less than a span.
+- **Every SDK runs on its defaults,** with every request traced where tracing is on. Sampling would
+  make Sentry and OpenTelemetry cheaper.
+- **The VM was running other services, and the app had one core.** The confidence intervals are
+  wide: a cost below zero is noise, and differences under about 20 µs are not measured here. The
+  Agent and the stand-in backend shared a core.
+
 ## How it works
 
 - **The service** ([`service.mjs`](service.mjs)) is a small orders API on Node's `http` server:
@@ -35,6 +48,17 @@ Node 22.23.4.
     recorded on it (`recordException`, status ERROR), spans exported over OTLP/protobuf by the
     `BatchSpanProcessor`, every setting at its default. Written by hand to match
     `@opentelemetry/instrumentation-http`, without that package's other work.
+  - **Sentry** (Python only, `--lang python`): what its WSGI integration does per request — an
+    isolation scope with the request's details, a session counted for the request, the incoming
+    trace continued and a server span started — and `capture_exception(error)` in the error
+    handler, every setting at its default (`sentry-sdk` 3.1). **Sentry (errors only)** leaves
+    tracing off, as Sentry does by default: the counterpart of BugBuster's rows. **Sentry +
+    tracing** sets `traces_sample_rate=1.0`, so every request is sent as a transaction: the
+    counterpart of OpenTelemetry's span per request. The stand-in backend counts the events,
+    request spans and session aggregates that arrive, and the drops Sentry reports in its client
+    reports (its transport holds 100 envelopes; what does not fit is dropped). The service
+    flushes once before closing the client, so that report is not itself dropped from a full
+    queue.
 - **The load** ([`run.mjs`](run.mjs)): 20,000 requests per run, 32 at a time over keep-alive
   connections, after 2,000 warm-up requests, from a separate process. Each run starts fresh
   processes; setups are interleaved run by run; tables show medians of 5 runs.
