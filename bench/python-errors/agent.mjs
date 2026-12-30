@@ -1,3 +1,4 @@
+/* global process, console */
 // A real BugBuster Agent, built from this repo, as run.py runs one for the "via Agent" rows:
 //   node agent.mjs SOCKET_PATH BACKEND_URL
 // Prints "ready" once it listens. On SIGTERM it sends everything it holds, then exits.
