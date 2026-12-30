@@ -1,4 +1,5 @@
-"""The app being measured. A new process every run: python app.py SDK SCENARIO EVENTS RATE URL."""
+"""The app being measured. A new process every run:
+python app.py SDK SCENARIO EVENTS RATE URL [AGENT_SOCKET]"""
 
 from __future__ import annotations
 
@@ -16,10 +17,10 @@ WARM_UP = 20
 
 
 def main() -> None:
-    sdk_name, scenario, events_arg, rate_arg, collector = sys.argv[1:]
+    sdk_name, scenario, events_arg, rate_arg, collector, *agent = sys.argv[1:]
     events, rate = int(events_arg), float(rate_arg)
     kinds = [kind_of(scenario, i) for i in range(events)]
-    sdk = sdks.start(sdk_name, collector)
+    sdk = sdks.start(sdk_name, collector, agent[0] if agent else None)
 
     report, clock = sdk.report, time.perf_counter_ns
     latencies = array("Q", bytes(8 * events))

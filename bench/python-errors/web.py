@@ -10,15 +10,10 @@ from workload import handle_request, kind_of
 
 name, collector = os.environ["SDK"], os.environ["COLLECTOR"]
 
-if name == "bugbuster":
-    import bugbuster
+if name.startswith("bugbuster"):
+    from sdks import bugbuster_init
 
-    assert bugbuster.init(
-        project="storefront",
-        api_key="bench",
-        backend_url=collector,
-        agent_socket_path="/nonexistent",
-    )
+    bugbuster_init(collector, os.environ.get("AGENT_SOCKET") if name == "bugbuster-agent" else None)
 elif name.startswith("sentry"):
     import sentry_sdk
 

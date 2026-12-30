@@ -1,0 +1,13 @@
+# Only what the image needs from the repo.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages/types
+!packages/agent
+!bench/python-errors
+**/node_modules
+**/dist
+**/__pycache__
+**/*.tsbuildinfo
