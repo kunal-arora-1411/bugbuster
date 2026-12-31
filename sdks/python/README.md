@@ -1,6 +1,6 @@
 # BugBuster SDK for Python
 
-Reports your app's errors, and its logs if you like, to [BugBuster](https://github.com/kunal-arora-1411/Debuginator/blob/main/README.md). One call covers FastAPI, Django, Flask,
+Reports your app's errors, and its logs if you like, to [BugBuster](https://github.com/kunal-arora-1411/BugBuster/blob/main/README.md). One call covers FastAPI, Django, Flask,
 Celery and plain scripts, with no adapter to install for each. Add a middleware, and it follows
 each request too.
 
@@ -302,11 +302,11 @@ The tests for forking, Uvicorn, Gunicorn and Celery do not run on Windows; CI ru
 | `grouping.py` | Counts repeats of the same error |
 | `logs.py`, `fields.py` | Hold log lines until they are sent, and make their extra data safe to send |
 | `formatting.py`, `redact.py` | Turn an error into text, with private data taken out |
-| `wire.py` | The format that is sent. Must match [`packages/types`](https://github.com/kunal-arora-1411/Debuginator/blob/main/packages/types) |
+| `wire.py` | The format that is sent. Must match [`packages/types`](https://github.com/kunal-arora-1411/BugBuster/blob/main/packages/types) |
 | `transport.py` | Sends it, over HTTPS or through the Agent |
 | `workers.py` | Sends what is left when Uvicorn, or a multiprocessing or Celery worker, stops |
 
-Rules shared with the other SDKs are in [`sdks/contract`](https://github.com/kunal-arora-1411/Debuginator/blob/main/sdks/contract).
+Rules shared with the other SDKs are in [`sdks/contract`](https://github.com/kunal-arora-1411/BugBuster/blob/main/sdks/contract).
 
 ## Releasing
 
@@ -318,6 +318,6 @@ Rules shared with the other SDKs are in [`sdks/contract`](https://github.com/kun
    git push origin python-v0.1.0
    ```
 
-The [publish workflow](https://github.com/kunal-arora-1411/Debuginator/blob/main/.github/workflows/publish-python.yml)
+The [publish workflow](https://github.com/kunal-arora-1411/BugBuster/blob/main/.github/workflows/publish-python.yml)
 checks that the tag matches the version, runs the tests, builds the package and publishes it to
 PyPI as `bugbuster-sdk`.

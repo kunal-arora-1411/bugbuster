@@ -43,7 +43,7 @@ counts the SDK's background threads, which compete with the app for Python's glo
   the queue sooner, which is why it loses more.
 - **Errors lost when the app stops are not counted here:** each run waits 8 seconds before
   stopping. BugBuster 0.1.0 and OpenTelemetry both lost the last few seconds of errors when uvicorn
-  stopped (fixed for BugBuster by [#50](https://github.com/kunal-arora-1411/Debuginator/pull/50)).
+  stopped (fixed for BugBuster by [#50](https://github.com/kunal-arora-1411/BugBuster/pull/50)).
   Sentry sent about a fifth of them.
 - **OpenTelemetry** records each error on a span, as its FastAPI instrumentation does.
 - **The healthy page measures per-request work, not error reporting.** Sentry's FastAPI integration

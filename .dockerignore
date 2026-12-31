@@ -1,0 +1,14 @@
+# Only what the Dockerfile copies. An allowlist, so local secrets (.env*), videos and other
+# projects in this folder never reach the build.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages
+!examples
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env*
+**/.vercel

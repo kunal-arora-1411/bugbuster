@@ -1,3 +1,5 @@
+# MongoDB only, for developing BugBuster from source (docs/development.md). To try BugBuster, use
+# docker-compose.yml at the root of the repo instead.
 services:
   mongo:
     image: mongo:7
