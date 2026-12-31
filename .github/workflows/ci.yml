@@ -55,3 +55,20 @@ jobs:
           const s = await MongoMemoryServer.create(); await s.stop();"
 
       - run: pnpm test:integration
+
+  # What the README tells a newcomer to run, checked the way they would see it.
+  quickstart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: docker compose up --build --detach
+
+      - name: The storm is one issue, and the dashboard is up
+        run: |
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:5173
+          curl -fsS -H "Authorization: Bearer demo-api-key" http://localhost:8080/issues |
+            jq -e '[.issues[] | select(.title.type == "PaymentGatewayTimeout") | .count] == [50000]'
+
+      - if: failure()
+        run: docker compose logs

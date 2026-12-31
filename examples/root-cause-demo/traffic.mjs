@@ -34,6 +34,7 @@ function service(project) {
 function serve(bb, handler) {
   const server = createServer((req, res) =>
     bb.requestHandler(req, res, () => {
+      req.route = { path: req.url }; // what Express's router sets; the SDK names the route from it
       Promise.resolve(handler(req, res)).catch(() => {
         res.statusCode = 500;
         res.end();
@@ -63,6 +64,7 @@ const inventoryUrl = await serve(inventory.bb, async (_req, res) => {
   try {
     await reserveStock();
   } catch (err) {
+    inventory.bb.log.error("stock reservation failed", { sku: "SKU-1042", reason: err.message });
     inventory.bb.captureException(err);
     res.statusCode = 503;
     res.end();
@@ -70,6 +72,7 @@ const inventoryUrl = await serve(inventory.bb, async (_req, res) => {
 });
 // orders: fails because inventory did, and reports its own error.
 const ordersUrl = await serve(orders.bb, async (_req, res) => {
+  orders.bb.log.info("reserving stock", { sku: "SKU-1042", quantity: 1 });
   const r = await fetch(`${inventoryUrl}/reserve`);
   if (!r.ok) {
     const err = new Error(`inventory responded ${r.status}`);
@@ -81,6 +84,7 @@ const ordersUrl = await serve(orders.bb, async (_req, res) => {
 });
 // checkout: fails because orders did, and reports nothing — the SDK records a HandledHttpError.
 const checkoutUrl = await serve(checkout.bb, async (_req, res) => {
+  checkout.bb.log.info("checkout started", { cartItems: 3 });
   const r = await fetch(`${ordersUrl}/orders`);
   res.statusCode = r.ok ? 200 : 500;
   res.end();

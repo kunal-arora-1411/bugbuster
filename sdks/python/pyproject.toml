@@ -21,7 +21,7 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/kunal-arora-1411/Debuginator"
+Repository = "https://github.com/kunal-arora-1411/BugBuster"
 
 [dependency-groups]
 dev = [

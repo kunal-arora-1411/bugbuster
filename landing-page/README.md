@@ -1,6 +1,6 @@
 # BugBuster landing page
 
-Run these commands from `Debuginator/landing-page` with Node.js 22.15 or later.
+Run these commands from `BugBuster/landing-page` with Node.js 22.15 or later.
 
 ```sh
 corepack pnpm install --frozen-lockfile

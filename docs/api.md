@@ -254,7 +254,7 @@ server's time.
 
 Retention: lines older than `BUGBUSTER_LOG_RETENTION_DAYS` (default 1; `0` = keep forever) are
 deleted by a MongoDB TTL index on the server's receive time. With `BUGBUSTER_LOG_ARCHIVE_S3_BUCKET`
-set, they are first archived to S3 by `/internal/logs/archive` (see the README's "Archiving logs to
+set, they are first archived to S3 by `/internal/logs/archive` (see `self-hosting.md`, "Archiving logs to
 S3"), and the TTL waits `BUGBUSTER_LOG_ARCHIVE_GRACE_DAYS` longer as a backstop.
 
 ## `GET /routes`
@@ -513,7 +513,7 @@ Sets an org's email alerts (replacing the previous setting). Admin token.
   emails (see the README for the rule).
 
 Switching alerts on starts from now: issues that appeared while they were off are not emailed.
-What sends an email is described in the README's [Email alerts](../README.md#email-alerts).
+What sends an email is described in [Email alerts](self-hosting.md#email-alerts).
 
 **`200`:** the org, in the `GET /admin/orgs` shape · **`400`** an invalid value · **`401`** wrong
 admin token · **`404`** no such org, or admin disabled.

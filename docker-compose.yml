@@ -1,0 +1,64 @@
+# Try BugBuster on your machine: MongoDB, the backend, a dashboard and sample errors.
+#
+#   docker compose up --build      then open http://localhost:5173
+#   docker compose down -v         removes it all, data included
+#
+# For trying it out, not for production: the API key below is public, so every port is published on
+# this machine only. To self-host for real, see docs/self-hosting.md.
+name: bugbuster-quickstart
+
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: { context: ., target: backend }
+    image: bugbuster-backend
+    environment:
+      BUGBUSTER_CONTROL_DB_URI: mongodb://mongo:27017
+      # Set it (32+ characters) to turn on the admin page at http://localhost:8080/admin
+      BUGBUSTER_ADMIN_TOKEN: ${BUGBUSTER_ADMIN_TOKEN:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  # Creates the demo organization once, then exits.
+  create-org:
+    image: bugbuster-backend
+    pull_policy: never
+    command:
+      - node
+      - dist/create-org-cli.js
+      - --if-missing
+      - org_demo
+      - Demo Shop
+      - bugbuster_org_demo
+      - demo-api-key
+    environment:
+      BUGBUSTER_CONTROL_DB_URI: mongodb://mongo:27017
+    healthcheck: { disable: true }
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Sends the sample errors on the first start, and serves the dashboard already connected.
+  demo:
+    build: { context: ., target: demo }
+    image: bugbuster-demo
+    environment:
+      BUGBUSTER_API_KEY: demo-api-key
+      BUGBUSTER_INGEST_URL: http://backend:8080/ingest
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      create-org: { condition: service_completed_successfully }
+
+volumes:
+  mongo-data:

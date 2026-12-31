@@ -30,6 +30,8 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://bugbuster.app"),
+  twitter: { card: "summary_large_image" },
   title: "BugBuster — Error monitoring that folds the storm",
   description:
     "Open-source, self-hosted error monitoring. BugBuster groups repeated errors inside your app, links issues to request logs, and runs on infrastructure you control.",
