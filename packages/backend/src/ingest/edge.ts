@@ -19,7 +19,7 @@ const orgCacheByApiKey = new Map<string, { org: ResolvedOrg; at: number }>();
 /**
  * How long a resolved key is trusted without asking the control database again. This bounds how
  * long a revoked key, or a disabled org, keeps working on a backend instance that did not make the
- * change (on Vercel there are several): at most a minute. The instance that makes the change
+ * change (when there are several): at most a minute. The instance that makes the change
  * forgets the org at once (forgetOrg). The cost is one control lookup per key per minute.
  */
 export const AUTH_CACHE_TTL_MS = 60_000;

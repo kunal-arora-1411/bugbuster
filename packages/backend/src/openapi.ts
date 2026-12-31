@@ -1178,8 +1178,8 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           description:
             "Sends every organization's pending alerts. Alerts normally go out right after the " +
             "ingest that created the issue; this catches any that had to wait (the hourly cap, a " +
-            "failed send). For a scheduler: Vercel Cron (which calls it with `GET` and sends " +
-            "`CRON_SECRET`), GitHub Actions, cron-job.org. Off (404) unless " +
+            "failed send). For a scheduler: cron, GitHub Actions, cron-job.org. Off (404) " +
+            "unless " +
             "`BUGBUSTER_CRON_SECRET` or `CRON_SECRET` is set.",
           security: [{ cronSecret: [] }],
           responses: {
@@ -1215,8 +1215,8 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           description:
             "Sends every organization's pending alerts. Alerts normally go out right after the " +
             "ingest that created the issue; this catches any that had to wait (the hourly cap, a " +
-            "failed send). For a scheduler: Vercel Cron (which calls it with `GET` and sends " +
-            "`CRON_SECRET`), GitHub Actions, cron-job.org. Off (404) unless " +
+            "failed send). For a scheduler: cron, GitHub Actions, cron-job.org. Off (404) " +
+            "unless " +
             "`BUGBUSTER_CRON_SECRET` or `CRON_SECRET` is set.",
           security: [{ cronSecret: [] }],
           responses: {
@@ -1389,7 +1389,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
         cronSecret: {
           type: "http",
           scheme: "bearer",
-          description: "The backend's BUGBUSTER_CRON_SECRET (or CRON_SECRET on Vercel).",
+          description: "The backend's BUGBUSTER_CRON_SECRET (or CRON_SECRET).",
         },
         bearerAuth: {
           type: "http",

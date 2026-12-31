@@ -63,7 +63,7 @@ export function parseAlertsConfig(
  * BUGBUSTER_LOG_ARCHIVE_S3_REGION is required, and BUGBUSTER_LOG_ARCHIVE_S3_PREFIX,
  * BUGBUSTER_LOG_ARCHIVE_S3_ENDPOINT, BUGBUSTER_LOG_ARCHIVE_S3_FORCE_PATH_STYLE,
  * BUGBUSTER_LOG_ARCHIVE_S3_ACCESS_KEY_ID / _SECRET_ACCESS_KEY and BUGBUSTER_LOG_ARCHIVE_GRACE_DAYS
- * are optional. The keys have their own names because Vercel reserves AWS_ACCESS_KEY_ID; without
+ * are optional. The keys have their own names so they never clash with an AWS_ACCESS_KEY_ID meant for something else; without
  * them, the AWS SDK's default credential chain is used.
  *
  * Unlike alerts, a mistake here is NOT turned into "off": archiving off means the TTL index deletes
@@ -91,7 +91,7 @@ export function parseLogArchiveConfig(
 
 /**
  * Reads the secret for the scheduler routes (/internal/alerts/run, /internal/logs/archive):
- * BUGBUSTER_CRON_SECRET, or Vercel's own CRON_SECRET (which Vercel Cron sends as a bearer token).
+ * BUGBUSTER_CRON_SECRET, or CRON_SECRET, the name earlier deployments used.
  * Too short turns the routes off, with a warning.
  */
 export function parseCronSecret(
