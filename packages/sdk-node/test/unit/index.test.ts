@@ -101,4 +101,60 @@ describe("init() end-to-end", () => {
     await client.shutdown();
     expect(answered).toBe(1); // before the fix, shutdown() returned here with the send unfinished
   });
+
+  it("records init() release on issues unless overridden per call, and omits it when neither is set", async () => {
+    const capturePayloads = async (
+      initRelease: string | undefined,
+      callRelease: string | undefined,
+    ) => {
+      const received: Array<{ type: string; payload: { release?: string } }> = [];
+      const localServer = createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on("data", (chunk: Buffer) => chunks.push(chunk));
+        req.on("end", () => {
+          for (const line of Buffer.concat(chunks).toString("utf8").trim().split("\n")) {
+            if (line) {
+              received.push(JSON.parse(line) as { type: string; payload: { release?: string } });
+            }
+          }
+          res.writeHead(202).end();
+        });
+      });
+      await new Promise<void>((resolve) => localServer.listen(0, "127.0.0.1", resolve));
+      const localPort = (localServer.address() as { port: number }).port;
+      try {
+        const client = init({
+          project: "test-app",
+          apiKey: "sk_test",
+          backendUrl: `http://127.0.0.1:${localPort}/ingest`,
+          agentSocketPath: "/nonexistent/bugbuster.sock",
+          flushMaxDelayMs: 60_000,
+          ...(initRelease !== undefined ? { release: initRelease } : {}),
+        });
+        client.captureException(
+          new Error(`boom-${initRelease ?? "none"}-${callRelease ?? "none"}`),
+          callRelease !== undefined ? { release: callRelease } : undefined,
+        );
+        await client.shutdown();
+      } finally {
+        await new Promise<void>((resolve) => localServer.close(() => resolve()));
+      }
+      return received;
+    };
+
+    // 1. init() release is recorded when captureException omits release
+    const fromInit = await capturePayloads("1.4.2", undefined);
+    const foldInit = fromInit.find((item) => item.type === "fold");
+    expect(foldInit?.payload.release).toBe("1.4.2");
+
+    // 2. per-call release still wins over init() release
+    const fromCall = await capturePayloads("1.4.2", "2.0.0");
+    const foldCall = fromCall.find((item) => item.type === "fold");
+    expect(foldCall?.payload.release).toBe("2.0.0");
+
+    // 3. neither set -> no release recorded (not "0.0.0")
+    const fromNeither = await capturePayloads(undefined, undefined);
+    const foldNeither = fromNeither.find((item) => item.type === "fold");
+    expect(foldNeither?.payload.release).toBeUndefined();
+  });
 });

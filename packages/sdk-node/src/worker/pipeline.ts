@@ -25,6 +25,8 @@ export interface PipelineDeps {
   /** Populated (not read) here — fingerprints that became new during THIS processing pass. */
   newFingerprintsThisFlush: Set<string>;
   serviceContext: ServiceContext;
+  /** Release from `init({ release })`, used when a capture does not specify its own. */
+  defaultRelease?: string;
 }
 
 /**
@@ -87,7 +89,7 @@ export function processCapture(raw: RawCapture, deps: PipelineDeps): void {
     fingerprint,
     isNewFingerprint,
     event,
-    release: raw.release,
+    release: raw.release ?? deps.defaultRelease,
     causedBy,
   };
   deps.foldTable.record(input);

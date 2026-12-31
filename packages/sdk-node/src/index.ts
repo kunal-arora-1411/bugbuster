@@ -156,6 +156,7 @@ export function init(rawConfig: unknown): BugBusterClient {
       seenFingerprints,
       newFingerprintsThisFlush: newFingerprintsThisWindow,
       serviceContext,
+      defaultRelease: config.release,
     });
   }
 
