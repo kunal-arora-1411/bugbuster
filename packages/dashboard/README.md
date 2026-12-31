@@ -6,6 +6,8 @@ no build step, no framework — matching this project's own "build for validated
 day-to-day triage UX rather than a bare table + JSON dump, since that's a need real usage of this
 dashboard already validated.
 
+Times use the browser's time zone. Log dates change at local midnight. Exported error details include both UTC and local timestamps.
+
 ## Running it
 
 ```bash
