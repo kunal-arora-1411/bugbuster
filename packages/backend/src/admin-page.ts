@@ -7,7 +7,7 @@
  * token the operator types in; the token is kept in sessionStorage only, so it is forgotten when
  * the tab closes. Text from the server is only ever set with textContent.
  *
- * Kept as a TypeScript string so it ships inside the compiled backend everywhere (Vercel included)
+ * Kept as a TypeScript string so it ships inside the compiled backend everywhere
  * without bundler configuration for a separate file. The script inside deliberately uses no
  * template literals, so this outer one needs no escaping. Its one substitution is the spike rule,
  * taken from alerts/spike.ts so the page always states the thresholds the backend applies.

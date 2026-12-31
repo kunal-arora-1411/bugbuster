@@ -1,8 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "pnpm install --frozen-lockfile && pnpm --filter @bugbusterhq/types run build",
-  "crons": [
-    { "path": "/internal/alerts/run", "schedule": "0 3 * * *" },
-    { "path": "/internal/logs/archive", "schedule": "30 3 * * *" }
-  ]
-}

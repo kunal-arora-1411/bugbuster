@@ -265,10 +265,7 @@ async function requireOrg(
 
 /**
  * Registers every route/hook onto an already-constructed Fastify instance. Split out from
- * buildServer() so a Vercel deployment entrypoint (app.ts) can construct the Fastify instance
- * itself with a direct `import Fastify from "fastify"` — Vercel's zero-config Fastify detection
- * requires that exact pattern in the recognized entrypoint file, not just a helper that returns
- * an instance internally.
+ * buildServer() so tests can register the routes on an instance of their own.
  */
 export interface RouteOptions {
   logRetentionDays?: number;
@@ -283,8 +280,8 @@ export interface RouteOptions {
 }
 
 /**
- * How long one `/internal/logs/archive` call keeps starting new hours. Under Vercel's 300 s default
- * function limit, with room to finish the hour in progress; what is left waits for the next call.
+ * How long one `/internal/logs/archive` call keeps starting new hours. Under a
+ * 300 s request limit, with room to finish the hour in progress; what is left waits for the next call.
  */
 const ARCHIVE_ROUTE_BUDGET_MS = 200_000;
 
@@ -1097,10 +1094,10 @@ export function registerRoutes(
 
   // ---- Email alerts: the scheduler's entry point ------------------------------------------------
 
-  // Sends every org's pending alerts. For a scheduler (Vercel Cron, GitHub Actions, cron-job.org):
+  // Sends every org's pending alerts. For a scheduler (cron, GitHub Actions, cron-job.org):
   // alerts normally go out right after the ingest that created the issue, and this catches any
-  // that had to wait (the hourly cap, a failed send). GET too, because that is what Vercel Cron
-  // sends. Off (404) without a secret.
+  // that had to wait (the hourly cap, a failed send). GET too, because some schedulers only
+  // send that. Off (404) without a secret.
   /** Answers 404 (no secret configured) or 401 (wrong secret) itself; true when authorized. */
   const cronAuthorized = async (request: FastifyRequest, reply: FastifyReply) => {
     if (!options.cronSecret) {
@@ -1158,22 +1155,12 @@ export function registerRoutes(
   return { notifier, archiver };
 }
 
-const VERCEL_REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
-type VercelContext = { waitUntil?: (task: Promise<unknown>) => void };
-
 /**
- * Runs a task after the response has been sent. On Vercel the function would otherwise be frozen
- * once it responds, so the task is handed to Vercel's `waitUntil`, read from the request context
- * Vercel provides (what `@vercel/functions` does, without its dependencies). Anywhere else the
- * process stays up and the task just runs. Errors are swallowed: nothing here may reach the
+ * Runs a task after the response has been sent. Errors are swallowed: nothing here may reach the
  * request that has already been answered.
  */
 function afterResponse(task: () => Promise<unknown>): void {
-  const running = task().catch(() => {});
-  const store = (globalThis as Record<symbol, { get?: () => VercelContext } | undefined>)[
-    VERCEL_REQUEST_CONTEXT
-  ];
-  store?.get?.()?.waitUntil?.(running);
+  void task().catch(() => {});
 }
 
 /** The server and its alert sender (when email alerts are configured). */

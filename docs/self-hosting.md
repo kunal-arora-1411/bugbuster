@@ -13,8 +13,8 @@ You need **Node.js ≥ 22.15** (the backend uses Node's built-in zstd) and a **M
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `BUGBUSTER_CONTROL_DB_URI` | — | MongoDB connection string. Holds `bugbuster_control` (orgs + API keys) and one `bugbuster_org_*` database per org. The Vercel entry point also accepts `MONGODB_URI` (what Vercel's MongoDB integration sets). |
-| `PORT` | `8080` | HTTP port (ignored on Vercel). |
+| `BUGBUSTER_CONTROL_DB_URI` | — | MongoDB connection string. Holds `bugbuster_control` (orgs + API keys) and one `bugbuster_org_*` database per org. |
+| `PORT` | `8080` | HTTP port. |
 | `BUGBUSTER_LOG_RETENTION_DAYS` | `1` | Default days to keep log lines in MongoDB (TTL index on receive time). `0` = keep forever. Blank = default. Each org can override it; see [Storage](#storage). |
 | `BUGBUSTER_ADMIN_TOKEN` | unset | Enables `POST /admin/orgs` (create organizations and API keys over HTTP). At least 32 characters: generate one with `openssl rand -hex 32`. **Unset = the admin route doesn't exist (404).** |
 | `BUGBUSTER_BREVO_API_KEY` | unset | Turns on [email alerts](#email-alerts), sent through your Brevo account. Unset = no email is ever sent. |
@@ -22,11 +22,11 @@ You need **Node.js ≥ 22.15** (the backend uses Node's built-in zstd) and a **M
 | `BUGBUSTER_ALERTS_FROM_NAME` | `BugBuster` | The sender name. |
 | `BUGBUSTER_DASHBOARD_URL` | unset | Where your dashboard is served, e.g. `https://dashboard.example.com`. Each alert then links straight to its issue. |
 | `BUGBUSTER_ALERTS_MAX_PER_HOUR` | `10` | Most alert emails one organization gets per hour. New errors past that wait and go out together. |
-| `BUGBUSTER_CRON_SECRET` | unset | At least 16 characters. Enables `/internal/alerts/run` and `/internal/logs/archive` for a scheduler. On Vercel you can set `CRON_SECRET` instead, which Vercel Cron sends by itself. |
+| `BUGBUSTER_CRON_SECRET` | unset | At least 16 characters. Enables `/internal/alerts/run` and `/internal/logs/archive` for a scheduler. `CRON_SECRET` is accepted too. |
 | `BUGBUSTER_LOG_ARCHIVE_S3_BUCKET` | unset | Turns on [archiving logs to S3](#archiving-logs-to-s3) before they are deleted. |
 | `BUGBUSTER_LOG_ARCHIVE_S3_REGION` | — | The bucket's region (`auto` for Cloudflare R2). Required with the bucket. |
 | `BUGBUSTER_LOG_ARCHIVE_S3_PREFIX` | empty | Prepended to every object key, e.g. `bugbuster/`. |
-| `BUGBUSTER_LOG_ARCHIVE_S3_ACCESS_KEY_ID`, `BUGBUSTER_LOG_ARCHIVE_S3_SECRET_ACCESS_KEY` | unset | The keys to write with. Unset = the AWS SDK's default credentials. Own names because Vercel reserves `AWS_ACCESS_KEY_ID`. |
+| `BUGBUSTER_LOG_ARCHIVE_S3_ACCESS_KEY_ID`, `BUGBUSTER_LOG_ARCHIVE_S3_SECRET_ACCESS_KEY` | unset | The keys to write with. Unset = the AWS SDK's default credentials. |
 | `BUGBUSTER_LOG_ARCHIVE_S3_ENDPOINT`, `BUGBUSTER_LOG_ARCHIVE_S3_FORCE_PATH_STYLE` | unset | For S3-compatible stores (R2, MinIO, Backblaze B2). |
 | `BUGBUSTER_LOG_ARCHIVE_GRACE_DAYS` | `2` | With archiving on, how long past the retention MongoDB deletes a line the archiver never got to. |
 
@@ -36,8 +36,7 @@ would mean logs deleted without being archived.
 
 Keep the MongoDB URI, the admin token and the Brevo key in your platform's secret settings, never
 in the repo. On
-Atlas, allowlist the backend's egress IPs (on Vercel that usually means `0.0.0.0/0` plus a strong
-database password).
+Atlas, allowlist the backend's egress IPs.
 
 ## With Docker
 
@@ -53,7 +52,7 @@ docker run -d --restart unless-stopped -p 127.0.0.1:8080:8080 \
 As with any Node host, put it behind TLS. The root [`docker-compose.yml`](../docker-compose.yml) is
 the quickstart, with a public API key: don't expose it.
 
-## Option A — any Node host
+## On any Node host
 
 ```bash
 pnpm install && pnpm build
@@ -63,15 +62,6 @@ BUGBUSTER_CONTROL_DB_URI="mongodb+srv://..." BUGBUSTER_ADMIN_TOKEN="..." PORT=80
 
 Run it under a process manager (systemd, PM2, a container) and put it behind TLS: a reverse proxy
 or your platform's load balancer. Agents and SDKs should only ever reach it over HTTPS.
-
-## Option B — Vercel
-
-The backend's Vercel entry point is [`packages/backend/app.ts`](../packages/backend/app.ts), with
-[`packages/backend/vercel.json`](../packages/backend/vercel.json) building the shared types first.
-Point a Vercel project's root directory at `packages/backend`, set the env vars above, and deploy.
-
-Connect the Vercel project to your Git repository so `main` deploys automatically; otherwise run
-`vercel deploy --prod` after merging backend changes.
 
 ## Check that it's up
 
@@ -180,17 +170,12 @@ then **Send test email** to check delivery.
   new errors wait and go out together in the next email the hour allows.
 
 **When emails go out:** right after the ingest request that brought the new error. Ones that had to
-wait (the hourly cap, a failed send) go out on the next new error, or when a scheduler calls
-`/internal/alerts/run`:
+wait (the hourly cap, a failed send) go out on the next new error, or within a minute: the backend
+checks by itself. A scheduler can also trigger it:
 
-- A long-running Node backend also does this itself every minute.
-- On Vercel, `vercel.json` already has a Vercel Cron job that calls it once a day; set `CRON_SECRET`
-  in the project for it to work. For more often than daily, call it from any scheduler, for example
-  every 5 minutes from cron-job.org or a GitHub Actions schedule:
-
-  ```bash
-  curl -fsS https://bugbuster.example.com/internal/alerts/run -H "Authorization: Bearer $BUGBUSTER_CRON_SECRET"
-  ```
+```bash
+curl -fsS https://bugbuster.example.com/internal/alerts/run -H "Authorization: Bearer $BUGBUSTER_CRON_SECRET"
+```
 
 The admin page shows each organization's last alert, how many went out in the last hour, and why the
 last attempt failed, if it did (Brevo's reason, such as an unverified sender).
@@ -242,8 +227,8 @@ a run that stops halfway is repaired by the next. MongoDB's TTL index stays as a
 `BUGBUSTER_LOG_ARCHIVE_GRACE_DAYS` (2) days later: if archiving fails, lines wait for it that long,
 and then are deleted anyway so the database cannot fill up.
 
-The archive runs from `/internal/logs/archive` (needs `BUGBUSTER_CRON_SECRET` or `CRON_SECRET`):
-`vercel.json` calls it once a day, and a long-running backend runs it hourly by itself. Each call
+The backend runs the archive hourly by itself. A scheduler can also call `/internal/logs/archive`
+(needs `BUGBUSTER_CRON_SECRET`). Each call
 stops starting new hours after about 200 seconds; `done: false` in its answer means lines are left
 for the next. To clear a large backlog, run it from your machine, with no time limit, against the
 same database and bucket:

@@ -11,7 +11,7 @@
 #
 # Required:
 #   --api-key <KEY>          BugBuster API key for this org
-#   --backend-url <URL>      e.g. https://backend-yourorg.vercel.app/ingest
+#   --backend-url <URL>      e.g. https://bugbuster.example.com/ingest
 #
 # Optional:
 #   --socket-path <PATH>     default: /var/run/bugbuster/agent.sock

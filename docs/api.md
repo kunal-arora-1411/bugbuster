@@ -527,8 +527,7 @@ error says why (for example an unverified sender).
 ## `GET` or `POST /internal/alerts/run`
 
 For a scheduler. Sends every org's pending alerts: ones that waited for the hourly cap, or whose
-send failed. Needs `Authorization: Bearer <BUGBUSTER_CRON_SECRET>` (or Vercel's `CRON_SECRET`,
-which Vercel Cron sends with its `GET`); **`404`** when neither is set, **`401`** when it's wrong.
+send failed. Needs `Authorization: Bearer <BUGBUSTER_CRON_SECRET>` (or `CRON_SECRET`); **`404`** when neither is set, **`401`** when it's wrong.
 
 ```json
 { "configured": true, "orgs": 3, "emails": 1, "alerted": 2, "errors": 0 }
