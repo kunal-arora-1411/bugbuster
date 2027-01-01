@@ -1,0 +1,88 @@
+name: Deploy
+
+# Deploys main to the server that runs api., dashboard. and bugbuster.app, once CI has passed on it
+# (ci.yml calls this).
+# To deploy again by hand: Actions > Deploy > Run workflow, on main.
+#
+# The `server` environment holds DEPLOY_HOST, DEPLOY_KNOWN_HOSTS and DEPLOY_SSH_KEY, and only main
+# may use it. The key can do one thing on the server: run infra/deploy/bugbuster-deploy.sh.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  # Runs dependencies' build code, so it gets no secrets.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      # 24: the version the server runs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: pnpm install --frozen-lockfile --filter "@bugbusterhq/backend..."
+
+      - run: pnpm --filter "@bugbusterhq/backend..." run build
+
+      - name: Build the landing page
+        working-directory: landing-page
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      # The server installs the production dependencies itself, from the lockfiles.
+      - name: Pack the release
+        run: >-
+          tar czf "$RUNNER_TEMP/release.tar.gz"
+          --exclude=node_modules --exclude=landing-page/.next/cache
+          package.json pnpm-lock.yaml pnpm-workspace.yaml
+          packages/backend packages/types packages/dashboard landing-page
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: server
+      url: https://bugbuster.app
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Send the release to the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=15 "$DEPLOY_HOST" "$GITHUB_SHA" < release.tar.gz
+
+      - name: Check the public sites
+        run: |
+          for url in https://api.bugbuster.app/openapi.json https://dashboard.bugbuster.app/ https://bugbuster.app/; do
+            curl -fsS --retry 3 --max-time 20 -o /dev/null -w "$url %{http_code}\n" "$url"
+          done
