@@ -116,7 +116,7 @@ happens inside your process, where the duplicate count is free.
 | Error capture with client-side fingerprinting and folding | **Built** |
 | Application logs, stored line-by-line, searchable, live tail | **Built** |
 | Trace correlation: one trace id across services, per-request log views | **Built** |
-| Cross-service root-cause links (`X-BB-Cause`) | **Built in code** (documented as 0.4.0; version strings still say 0.3.0 — §3) |
+| Cross-service root-cause links (`X-BB-Cause`) | **Built** (0.4.0) |
 | Host-local Agent daemon: cross-process merge, zstd, retries, breaker, disk spool | **Built** |
 | Multi-tenant backend, one MongoDB database per org | **Built** |
 | Named, revocable API keys; org disable/enable; admin web page | **Built** |
@@ -165,22 +165,18 @@ Read this before you file a bug about the name.
 **In this document**, "Debuginator" refers to the repository, "BugBuster" to the product, and
 `@bugbusterhq/*` to the packages. They are the same system.
 
-### 3.1 Version state (this is a real inconsistency)
+### 3.1 Version state
 
 | Artifact | Says | Reality |
 |---|---|---|
-| `packages/types/package.json` | `0.3.0` | matches |
-| `packages/sdk-node/package.json` | `0.3.0` | matches |
-| `packages/agent/package.json` | `0.3.0` | matches |
+| `packages/types/package.json` | `0.4.0` | matches |
+| `packages/sdk-node/package.json` | `0.4.0` | matches |
+| `packages/agent/package.json` | `0.4.0` | matches |
 | `packages/backend`, `dashboard`, `demo-app` | `0.0.0`, `private: true` | never published; correct |
-| `README.md` | documents 0.4.0 features as built | the code **does** contain them |
 | `docs/architecture/root-cause-graph.md` | "Status: **built, for 0.4.0**" | agrees with the code |
 | `docs/architecture/ingest-pipeline.md` | "**Pre-implementation — no code written yet**" | **stale**; that design is implemented |
 
-So: the cause-graph features (§14) are in the source, documented as 0.4.0, but the three published
-package versions have not been bumped to 0.4.0. If you are pinning versions, trust the code and
-`git log`, not the `version` field. The release procedure is in `README.md` under *Releasing the
-npm packages*: bump all three `package.json` files together, merge, then
+The release procedure is in `docs/development.md` under *Releasing the npm packages*: bump all three `package.json` files together, merge, then
 `pnpm -r publish --access public` (pnpm, never `npm publish` — only pnpm rewrites the
 `workspace:^` ranges).
 
@@ -991,9 +987,9 @@ Debuginator/
 
 | Package | npm name | Published | Role |
 |---|---|---|---|
-| `packages/types` | `@bugbusterhq/types` | yes (0.3.0) | the wire-format contract |
-| `packages/sdk-node` | `@bugbusterhq/sdk-node` | yes (0.3.0) | capture, fingerprint, fold, logs, transports, Express |
-| `packages/agent` | `@bugbusterhq/agent` | yes (0.3.0) | cross-process merge, zstd, retries, breaker, spool |
+| `packages/types` | `@bugbusterhq/types` | yes (0.4.0) | the wire-format contract |
+| `packages/sdk-node` | `@bugbusterhq/sdk-node` | yes (0.4.0) | capture, fingerprint, fold, logs, transports, Express |
+| `packages/agent` | `@bugbusterhq/agent` | yes (0.4.0) | cross-process merge, zstd, retries, breaker, spool |
 | `packages/backend` | `@bugbusterhq/backend` | private | ingest + API + admin + alerts |
 | `packages/dashboard` | `@bugbusterhq/dashboard` | private | static viewer |
 | `examples/demo-app` | `@bugbusterhq/demo-app` | private | example + E2E tests |
@@ -2012,6 +2008,7 @@ the process between invocations — otherwise buffered data may never be sent.
 - **0.4.0** — issues know which other service's issue caused them. Both new wire fields are
   optional, so any mix of versions keeps working; links appear once both sides of a call are 0.4.0.
   Synthetic `HandledHttpError`s got a fixed stack, so each starts one new issue after the upgrade.
+  Agent 0.3.0 loses data while its circuit breaker is open; upgrade every Agent.
 - **Logs retention era** — after upgrading from a backend older than the retention release, remove
   example events earlier versions stored but never showed: `pnpm cleanup-events --dry-run` then
   `pnpm cleanup-events`. It only deletes events no issue references and is safe to re-run.
@@ -2303,7 +2300,7 @@ fields were both added this way, optional and tolerated by every older reader).
    `pnpm install && pnpm -r publish --access public` — **pnpm, not `npm publish`**, because only pnpm
    rewrites the inter-package `workspace:^` ranges into real versions. Each package rebuilds itself
    via `prepublishOnly`.
-3. `git tag v0.3.0 && git push origin v0.3.0`.
+3. `git tag v0.4.0 && git push origin v0.4.0`.
 
 The SDK and Agent report their own `package.json` version to the backend (`sdkVersion`), read via
 `createRequire(import.meta.url)("../package.json")` so it can never drift from what was published.

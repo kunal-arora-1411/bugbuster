@@ -12,8 +12,7 @@ issue, before they leave your app.**
 
 - **Folds error storms in the SDK.** Repeats become one issue with an exact count and a few full
   examples, so an outage doesn't flood your network or your database.
-- **Finds the service that failed first.** Symptoms in other services say what caused them. (In the
-  quickstart today; on npm from 0.4.0.)
+- **Finds the service that failed first.** Symptoms in other services say what caused them.
 - **Keeps logs next to errors.** Go from an error to everything that request logged, in every
   service it passed through.
 - **Emails you** about new errors and about known ones that spike.
