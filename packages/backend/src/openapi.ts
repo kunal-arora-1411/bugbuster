@@ -2,6 +2,7 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import {
   BugBusterEventSchema,
   EnvelopeItemSchema,
+  HostMetricsSchema,
   IssueSchema,
   LogEntrySchema,
   SampleDirectiveSchema,
@@ -86,6 +87,8 @@ const collectionStorageSchema = {
   },
 };
 
+const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: "null" }] });
+
 const fingerprintParam = {
   name: "fingerprint",
   in: "path",
@@ -120,6 +123,10 @@ export function buildOpenApiDocument(): Record<string, unknown> {
       {
         name: "Routes",
         description: "Request logs grouped per route: counts, status codes and latency.",
+      },
+      {
+        name: "Metrics",
+        description: "Host metrics from the Agent: CPU, memory, disk and uptime per minute.",
       },
       { name: "Ingest", description: "Where the SDK and Agent send data." },
       { name: "Admin", description: "Operator-only: needs the backend's admin token." },
@@ -569,6 +576,103 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
       },
+      "/metrics/hosts": {
+        get: {
+          tags: ["Metrics"],
+          operationId: "listMetricHosts",
+          summary: "Every host that reported metrics, most recently heard from first",
+          description:
+            "Hosts that sent metrics within the retention (7 days), each with its latest minute. " +
+            "Hosts are named by the Agent: `os.hostname()`, or `BUGBUSTER_AGENT_HOST`.",
+          responses: {
+            "200": json(
+              {
+                type: "object",
+                required: ["hosts", "truncated"],
+                properties: {
+                  hosts: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["host", "lastSeen", "latest"],
+                      properties: {
+                        host: { type: "string" },
+                        lastSeen: {
+                          type: "string",
+                          format: "date-time",
+                          description: "End of the host's latest reported minute.",
+                        },
+                        latest: ref("HostMetricsPoint"),
+                      },
+                    },
+                  },
+                  truncated: {
+                    type: "boolean",
+                    description:
+                      "True when more than 500 hosts reported; the oldest were left out.",
+                  },
+                },
+              },
+              "Hosts, most recently heard from first.",
+            ),
+            "401": unauthorized,
+            "403": orgDisabled,
+          },
+        },
+      },
+      "/metrics": {
+        get: {
+          tags: ["Metrics"],
+          operationId: "getHostMetrics",
+          summary: "One host's metrics over time",
+          description:
+            "CPU, load, memory, swap, each disk and the Agent's own health per step. The step is " +
+            "a whole number of minutes, chosen so the range fits in 120 points; minutes in one " +
+            "step are combined (lowest `min`, highest `max`, `avg` weighted by samples). Every " +
+            "step is present: one the host did not report in has `samples: 0` and nulls. Without " +
+            "`from`, the series starts at the host's first stored minute.",
+          parameters: [
+            {
+              name: "host",
+              in: "query",
+              required: true,
+              description: "The host, exactly as `GET /metrics/hosts` returned it.",
+              schema: { type: "string" },
+            },
+            {
+              name: "from",
+              in: "query",
+              required: false,
+              description: "Start of the range, inclusive, rounded down to the minute (ISO 8601).",
+              schema: { type: "string", format: "date-time" },
+            },
+            {
+              name: "to",
+              in: "query",
+              required: false,
+              description: "End of the range, inclusive (ISO 8601). Must not be before `from`.",
+              schema: { type: "string", format: "date-time" },
+            },
+          ],
+          responses: {
+            "200": json(
+              {
+                type: "object",
+                required: ["host", "stepSeconds", "points"],
+                properties: {
+                  host: { type: "string" },
+                  stepSeconds: { type: "integer", description: "Width of each point." },
+                  points: { type: "array", items: ref("HostMetricsPoint") },
+                },
+              },
+              "Oldest first. Empty when the host has no metrics in the range.",
+            ),
+            "400": errorResponse("`host` is missing or a date is malformed.", "host is required"),
+            "401": unauthorized,
+            "403": orgDisabled,
+          },
+        },
+      },
       "/ingest": {
         post: {
           tags: ["Ingest"],
@@ -578,7 +682,9 @@ export function buildOpenApiDocument(): Record<string, unknown> {
             "The body is NDJSON: one `EnvelopeItem` JSON object per line. Items of type `fold` and " +
             "`exemplar` become issues, `log` items are stored as log lines (invalid ones are " +
             "dropped individually), `route` items are added to their route's per-minute request " +
-            "counts (see `GET /routes`), and `meta` items carry drop counters. Re-sending a batch " +
+            "counts (see `GET /routes`), `metric` items (from the Agent) are stored per host and " +
+            "minute (see `GET /metrics`), and `meta` items carry drop counters. A backend that " +
+            "predates an item type ignores it and accepts the rest. Re-sending a batch " +
             "is safe for logs (deduplicated by `logId`); folds and routes are counts, so a batch " +
             "that was accepted (202) must not be sent again.\n\n" +
             "The response headers are backpressure directives the sender should obey.",
@@ -1072,8 +1178,8 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           description:
             "Sends every organization's pending alerts. Alerts normally go out right after the " +
             "ingest that created the issue; this catches any that had to wait (the hourly cap, a " +
-            "failed send). For a scheduler: Vercel Cron (which calls it with `GET` and sends " +
-            "`CRON_SECRET`), GitHub Actions, cron-job.org. Off (404) unless " +
+            "failed send). For a scheduler: cron, GitHub Actions, cron-job.org. Off (404) " +
+            "unless " +
             "`BUGBUSTER_CRON_SECRET` or `CRON_SECRET` is set.",
           security: [{ cronSecret: [] }],
           responses: {
@@ -1109,8 +1215,8 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           description:
             "Sends every organization's pending alerts. Alerts normally go out right after the " +
             "ingest that created the issue; this catches any that had to wait (the hourly cap, a " +
-            "failed send). For a scheduler: Vercel Cron (which calls it with `GET` and sends " +
-            "`CRON_SECRET`), GitHub Actions, cron-job.org. Off (404) unless " +
+            "failed send). For a scheduler: cron, GitHub Actions, cron-job.org. Off (404) " +
+            "unless " +
             "`BUGBUSTER_CRON_SECRET` or `CRON_SECRET` is set.",
           security: [{ cronSecret: [] }],
           responses: {
@@ -1283,7 +1389,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
         cronSecret: {
           type: "http",
           scheme: "bearer",
-          description: "The backend's BUGBUSTER_CRON_SECRET (or CRON_SECRET on Vercel).",
+          description: "The backend's BUGBUSTER_CRON_SECRET (or CRON_SECRET).",
         },
         bearerAuth: {
           type: "http",
@@ -1333,6 +1439,28 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
         LogEntry: { description: "One application log line.", ...schemaOf(LogEntrySchema) },
+        HostMetricsPoint: {
+          type: "object",
+          description:
+            "One host over one step (a minute or more): each gauge as `{ min, avg, max }`. The " +
+            "groups are null for a step the host did not report in.",
+          required: ["t", "samples", "uptimeSeconds", "cpu", "memory", "disks", "agent"],
+          properties: {
+            t: { type: "string", format: "date-time", description: "Start of the step." },
+            samples: {
+              type: "integer",
+              description: "Readings the step was made from (4 per minute); 0 when none.",
+            },
+            uptimeSeconds: {
+              type: ["number", "null"],
+              description: "Seconds since the host booted, at the end of the step.",
+            },
+            cpu: nullable(schemaOf(HostMetricsSchema.shape.cpu)),
+            memory: nullable(schemaOf(HostMetricsSchema.shape.memory)),
+            disks: schemaOf(HostMetricsSchema.shape.disks),
+            agent: nullable(schemaOf(HostMetricsSchema.shape.agent)),
+          },
+        },
         RouteSummary: {
           type: "object",
           description: "One route's requests over the queried range.",
@@ -1486,6 +1614,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
                     properties: {
                       logs: collectionStorageSchema,
                       routes: collectionStorageSchema,
+                      metrics: collectionStorageSchema,
                       issues: collectionStorageSchema,
                       events: collectionStorageSchema,
                     },

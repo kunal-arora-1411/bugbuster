@@ -1,4 +1,4 @@
-const repository = "https://github.com/kunal-arora-1411/Debuginator";
+const repository = "https://github.com/kunal-arora-1411/BugBuster";
 
 export const links = {
   repository,

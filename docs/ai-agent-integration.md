@@ -14,12 +14,12 @@ does nothing in tests or local development until an API key is set.
 ## Before you start
 
 You need two things from whoever runs your BugBuster backend (or from your own, if you self-host it;
-see [Self-hosting the backend](../README.md#self-hosting-the-backend)):
+see [Self-hosting the backend](self-hosting.md)):
 
 1. **The backend's ingest URL**, for example `https://bugbuster.yourcompany.in/ingest`.
 2. **An API key for your organization**, made on the backend's admin page (`/admin`). Ideally it's
    a key named after this service, so it can be revoked on its own (see
-   [Managing organizations](../README.md#managing-organizations-the-admin-page)). It is shown once;
+   [Managing organizations](self-hosting.md#managing-organizations-the-admin-page)). It is shown once;
    keep it in your secret manager.
 
 **Neither value goes into the prompt or the repository.** The agent only adds placeholders to
@@ -84,8 +84,8 @@ Before changing anything, find out and write down in your plan:
   resolving it on someone else's branch.
 
 ## 3. The SDK: facts to rely on
-Read the package README on npm (`@bugbusterhq/sdk-node`) before writing code. Use version `^0.3.0` or
-newer (0.1.0 cannot send logs).
+Read the package README on npm (`@bugbusterhq/sdk-node`) before writing code. Use version `^0.4.0` or
+newer.
 - **ESM only.** `require()` of it works on Node ≥ 20.19 and ≥ 22.12. On a CommonJS project whose
   production Node may be older, load it with `await import("@bugbusterhq/sdk-node")` inside your
   module. Either way, **only your one BugBuster module imports the SDK**; the rest of the app imports
@@ -195,7 +195,7 @@ BugBuster Agent, and any change unrelated to the integration.
 
 - **Optional: the host Agent.** On a long-running server you can later install the BugBuster Agent,
   which merges batches from every service on the host, compresses them and keeps them on disk while
-  the backend is unreachable. See [Deploying](../README.md#deploying-the-agent-and-where-your-app-runs).
+  the backend is unreachable. See [Deploying](deploying.md).
   The SDK switches to it automatically when it finds the Agent's socket at startup.
 - **Logs are kept for 1 day** by default; the backend's `BUGBUSTER_LOG_RETENTION_DAYS` changes that, and the backend can archive them to S3 after that.
 - **Questions about the API** are answered by the backend itself: open `/docs` on your backend for

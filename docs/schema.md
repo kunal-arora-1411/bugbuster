@@ -22,7 +22,8 @@ bugbuster_control                  <- one shared database
   admin_events: { at, action, orgId?, detail? }    <- the admin page's change history
 
 bugbuster_org_<name>                <- one database PER organization
-  issues, events, deploys, logs     <- see below
+  issues, events, deploys, logs,    <- see below
+  routes, metrics
 ```
 
 A request resolves its API key against `bugbuster_control.keys` **before** touching any tenant
@@ -289,6 +290,46 @@ request count for one minute, never a double-counted error.
 **Size.** At most one document per route per minute per service and environment, whatever the
 traffic: a service with 50 routes busy all day stores 72,000 small documents, where per-request
 logging would store one line per request.
+
+## `metrics` collection
+
+Host metrics from the Agent (`packages/types/src/metric.ts`): one document per **(host, UTC
+minute)**. The Agent samples the host every 15 s and sends one summary per minute, each gauge as
+`{ min, avg, max }`.
+
+```text
+metrics:
+  host          string                      <- os.hostname() or BUGBUSTER_AGENT_HOST; at most 255 chars
+  minute        Date                        <- start of the UTC minute of windowStart (the host's clock); what queries filter on
+  windowEnd     Date                        <- end of that minute; GET /metrics/hosts' lastSeen
+  receivedAt    Date, TTL INDEX             <- when WE wrote it (our clock); what retention expires on
+  samples       number                      <- readings in the minute (4 when the Agent ran all of it)
+  uptimeSeconds number                      <- a reset is a reboot
+  cpu           { cores, usagePct, load1, load5, load15 }     <- each a { min, avg, max } gauge but cores
+  memory        { totalBytes, availableBytes, swapUsedBytes? } <- MemAvailable on Linux; no swap off Linux
+  disks         [ { path, totalBytes, freeBytes } ]           <- at most 16
+  agent         { queuedItems, spoolBytes, droppedItems }     <- the Agent's own health
+```
+
+**The write.** A summary is a complete value, not an increment, so it **replaces** the document for
+its host and minute (one unordered `bulkWrite` of upserts per ingest request). A resent batch writes
+the same documents again and nothing is counted twice, so metrics need none of the ordering care
+routes and folds do. Two concurrent first writes of a minute are settled by the unique index, as
+for `routes`.
+
+**Retention.** Fixed at 7 days (`METRICS_RETENTION_DAYS`), not the org's log retention: these are
+context for recent errors, and an org that keeps logs forever should not keep every minute of every
+host forever with them.
+
+**Indexes:**
+
+| Index | Serves |
+|---|---|
+| `(host, minute)` (unique) | The ingest upsert; `GET /metrics` for one host; read backwards, each host's latest minute for `GET /metrics/hosts`. |
+| `receivedAt` TTL (`receivedAt_ttl`) | Retention: 7 days. |
+
+**Size.** One small document per host per minute: 1,440 per host per day, about 10,000 per host at
+the 7-day retention.
 
 ## What's deliberately NOT here yet
 

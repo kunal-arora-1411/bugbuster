@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/kunal-arora-1411/Debuginator/security/advisories/new
+    url: https://github.com/kunal-arora-1411/BugBuster/security/advisories/new
     about: Please report vulnerabilities privately, not as a public issue.

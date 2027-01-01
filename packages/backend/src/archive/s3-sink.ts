@@ -10,8 +10,8 @@ type S3ArchiveConfig = NonNullable<BackendConfig["logArchive"]>;
  * hour in parts, so memory stays at a few parts however large the hour is. `done()` resolves only
  * after S3 has completed the upload, which is what the archiver waits for before deleting.
  *
- * The AWS SDK is loaded on the first upload, not at startup: on Vercel every cold start would
- * otherwise pay for it, though only the archive route ever uses it.
+ * The AWS SDK is loaded on the first upload, not at startup: a backend that never archives
+ * does not pay for it.
  *
  * With a custom endpoint (Cloudflare R2, MinIO, B2), checksums are only sent where the API
  * requires them. Since 3.729 the SDK adds its own to every upload by default, which S3-compatible

@@ -21,8 +21,8 @@ const SEND_TIMEOUT_MS = 10_000;
 /**
  * The part of `fetch` this file uses, declared here rather than taken from the global `fetch`
  * type. @types/node takes `Response`'s members from `undici-types`, and where that package can't
- * be resolved (Vercel's compile of the function, under pnpm's strict layout) `Response` has none:
- * `res.ok` then fails to typecheck and the deployment fails to build.
+ * be resolved (some builds under pnpm's strict layout) `Response` has none:
+ * `res.ok` then fails to typecheck and the build fails.
  */
 interface FetchResponse {
   ok: boolean;

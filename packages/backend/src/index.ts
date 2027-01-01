@@ -30,13 +30,13 @@ export async function startBackend(rawConfig: unknown): Promise<{ close: () => P
   await app.listen({ port: config.port, host: "0.0.0.0" });
 
   // A long-running backend sends alerts that had to wait (the hourly cap, a failed send) on its
-  // own; on Vercel a scheduler calling /internal/alerts/run does this instead.
+  // own; a scheduler can also call /internal/alerts/run.
   const alertTimer = notifier
     ? setInterval(() => void notifier.runAll().catch(() => {}), ALERT_SWEEP_MS)
     : undefined;
   alertTimer?.unref();
 
-  // Likewise the log archive (on Vercel, /internal/logs/archive): hourly, and once at startup so a
+  // Likewise the log archive (also /internal/logs/archive): hourly, and once at startup so a
   // backlog starts moving right away. One run at a time; a run that is still going is not doubled.
   let archiving = false;
   const archiveOnce = () => {

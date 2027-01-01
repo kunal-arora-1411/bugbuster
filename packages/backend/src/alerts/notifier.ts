@@ -122,7 +122,7 @@ export class AlertNotifier {
       // the holder, once it has released the lease, looks for issues marked since it listed them
       // and runs again for them: an issue marked before the release is seen by that look, and one
       // marked after it is run by its own ingest, which can then take the lease. Without this, an
-      // issue created during a send waited for the next trigger (on Vercel, the daily cron).
+      // issue created during a send waited for the next trigger.
       const db = this.controlDb.getClient().db(org.dbName);
       const total: AlertRunResult = { ...NOTHING };
       for (let round = 0; round < MAX_ROUNDS; round++) {

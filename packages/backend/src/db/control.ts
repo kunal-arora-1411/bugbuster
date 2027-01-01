@@ -15,8 +15,7 @@ export function hashApiKey(apiKey: string): string {
  * Retries a handful of times with a short backoff: Atlas TLS handshakes intermittently fail with
  * a transient "SSL alert internal error" (observed repeatedly in production against this cluster)
  * that reliably succeeds on the very next attempt. Uncaught, a failure here crashes the entire
- * process on a cold start (Node's default for a rejected top-level await) — on Vercel that means
- * one failed request per unlucky cold start, for a failure mode that isn't actually persistent.
+ * process at startup, for a failure mode that isn't actually persistent.
  */
 export async function retryWithBackoff<T>(
   fn: () => Promise<T>,

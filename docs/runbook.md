@@ -24,7 +24,7 @@ doesn't care how it got there.)
 
 With the backend's admin token set (`BUGBUSTER_ADMIN_TOKEN`), use the admin page at
 `http://localhost:8080/admin` or `POST /admin/orgs` (see the README's
-[Managing organizations](../README.md#managing-organizations-the-admin-page)). For a fixed key you
+[Managing organizations](self-hosting.md#managing-organizations-the-admin-page)). For a fixed key you
 choose yourself, as below, use the CLI:
 
 ```bash

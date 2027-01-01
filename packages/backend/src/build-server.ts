@@ -40,6 +40,7 @@ import {
   type RouteQuery,
   type RouteSeriesQuery,
 } from "./db/collections/routes.js";
+import { listHosts, queryMetricSeries, type MetricSeriesQuery } from "./db/collections/metrics.js";
 import { attachFidelity } from "./query/fidelity.js";
 import { getCauseGraph } from "./query/causes.js";
 import { orgStorageReport } from "./db/storage-report.js";
@@ -173,6 +174,17 @@ export function parseRouteSeriesQuery(
   return { query: { ...(named as Omit<RouteSeriesQuery, "from" | "to">), ...dates } };
 }
 
+/** Parses `GET /metrics`: one host, named exactly as `GET /metrics/hosts` returned it. */
+export function parseMetricSeriesQuery(
+  q: Record<string, unknown>,
+): { query: MetricSeriesQuery } | { error: string } {
+  const dates = parseTimeRange(q);
+  if ("error" in dates) return dates;
+  const host = singleString(q.host);
+  if (host === undefined) return { error: "host is required" };
+  return { query: { host, ...dates } };
+}
+
 /**
  * Parses/validates `GET /logs` query parameters. Returns either a ready LogQuery or the message
  * of the first thing wrong with the request (→ 400) — never a silently-wrong result.
@@ -253,10 +265,7 @@ async function requireOrg(
 
 /**
  * Registers every route/hook onto an already-constructed Fastify instance. Split out from
- * buildServer() so a Vercel deployment entrypoint (app.ts) can construct the Fastify instance
- * itself with a direct `import Fastify from "fastify"` — Vercel's zero-config Fastify detection
- * requires that exact pattern in the recognized entrypoint file, not just a helper that returns
- * an instance internally.
+ * buildServer() so tests can register the routes on an instance of their own.
  */
 export interface RouteOptions {
   logRetentionDays?: number;
@@ -271,8 +280,8 @@ export interface RouteOptions {
 }
 
 /**
- * How long one `/internal/logs/archive` call keeps starting new hours. Under Vercel's 300 s default
- * function limit, with room to finish the hour in progress; what is left waits for the next call.
+ * How long one `/internal/logs/archive` call keeps starting new hours. Under a
+ * 300 s request limit, with room to finish the hour in progress; what is left waits for the next call.
  */
 const ARCHIVE_ROUTE_BUDGET_MS = 200_000;
 
@@ -1056,12 +1065,39 @@ export function registerRoutes(
     await reply.send(await queryRouteSeries(db, parsed.query));
   });
 
+  // ---- Host metrics, from the Agent (packages/types/src/metric.ts) ------------------------------
+
+  // Every host that reported within retention, most recently heard from first, with its latest
+  // minute: what the dashboard's Hosts view lists.
+  app.get("/metrics/hosts", async (request, reply) => {
+    const org = await requireOrg(request, reply, controlDb);
+    if (!org) return;
+
+    const db = await tenants.forOrgDb(org.dbName, org);
+    await reply.send(await listHosts(db));
+  });
+
+  // One host over time: CPU, load, memory, swap, disks and the Agent's own health, per step.
+  app.get<{ Querystring: Record<string, unknown> }>("/metrics", async (request, reply) => {
+    const org = await requireOrg(request, reply, controlDb);
+    if (!org) return;
+
+    const parsed = parseMetricSeriesQuery(request.query);
+    if ("error" in parsed) {
+      await reply.code(400).send({ error: parsed.error });
+      return;
+    }
+
+    const db = await tenants.forOrgDb(org.dbName, org);
+    await reply.send(await queryMetricSeries(db, parsed.query));
+  });
+
   // ---- Email alerts: the scheduler's entry point ------------------------------------------------
 
-  // Sends every org's pending alerts. For a scheduler (Vercel Cron, GitHub Actions, cron-job.org):
+  // Sends every org's pending alerts. For a scheduler (cron, GitHub Actions, cron-job.org):
   // alerts normally go out right after the ingest that created the issue, and this catches any
-  // that had to wait (the hourly cap, a failed send). GET too, because that is what Vercel Cron
-  // sends. Off (404) without a secret.
+  // that had to wait (the hourly cap, a failed send). GET too, because some schedulers only
+  // send that. Off (404) without a secret.
   /** Answers 404 (no secret configured) or 401 (wrong secret) itself; true when authorized. */
   const cronAuthorized = async (request: FastifyRequest, reply: FastifyReply) => {
     if (!options.cronSecret) {
@@ -1119,22 +1155,12 @@ export function registerRoutes(
   return { notifier, archiver };
 }
 
-const VERCEL_REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
-type VercelContext = { waitUntil?: (task: Promise<unknown>) => void };
-
 /**
- * Runs a task after the response has been sent. On Vercel the function would otherwise be frozen
- * once it responds, so the task is handed to Vercel's `waitUntil`, read from the request context
- * Vercel provides (what `@vercel/functions` does, without its dependencies). Anywhere else the
- * process stays up and the task just runs. Errors are swallowed: nothing here may reach the
+ * Runs a task after the response has been sent. Errors are swallowed: nothing here may reach the
  * request that has already been answered.
  */
 function afterResponse(task: () => Promise<unknown>): void {
-  const running = task().catch(() => {});
-  const store = (globalThis as Record<symbol, { get?: () => VercelContext } | undefined>)[
-    VERCEL_REQUEST_CONTEXT
-  ];
-  store?.get?.()?.waitUntil?.(running);
+  void task().catch(() => {});
 }
 
 /** The server and its alert sender (when email alerts are configured). */

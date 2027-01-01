@@ -116,7 +116,7 @@ happens inside your process, where the duplicate count is free.
 | Error capture with client-side fingerprinting and folding | **Built** |
 | Application logs, stored line-by-line, searchable, live tail | **Built** |
 | Trace correlation: one trace id across services, per-request log views | **Built** |
-| Cross-service root-cause links (`X-BB-Cause`) | **Built in code** (documented as 0.4.0; version strings still say 0.3.0 — §3) |
+| Cross-service root-cause links (`X-BB-Cause`) | **Built** (0.4.0) |
 | Host-local Agent daemon: cross-process merge, zstd, retries, breaker, disk spool | **Built** |
 | Multi-tenant backend, one MongoDB database per org | **Built** |
 | Named, revocable API keys; org disable/enable; admin web page | **Built** |
@@ -165,22 +165,18 @@ Read this before you file a bug about the name.
 **In this document**, "Debuginator" refers to the repository, "BugBuster" to the product, and
 `@bugbusterhq/*` to the packages. They are the same system.
 
-### 3.1 Version state (this is a real inconsistency)
+### 3.1 Version state
 
 | Artifact | Says | Reality |
 |---|---|---|
-| `packages/types/package.json` | `0.3.0` | matches |
-| `packages/sdk-node/package.json` | `0.3.0` | matches |
-| `packages/agent/package.json` | `0.3.0` | matches |
+| `packages/types/package.json` | `0.4.0` | matches |
+| `packages/sdk-node/package.json` | `0.4.0` | matches |
+| `packages/agent/package.json` | `0.4.0` | matches |
 | `packages/backend`, `dashboard`, `demo-app` | `0.0.0`, `private: true` | never published; correct |
-| `README.md` | documents 0.4.0 features as built | the code **does** contain them |
 | `docs/architecture/root-cause-graph.md` | "Status: **built, for 0.4.0**" | agrees with the code |
 | `docs/architecture/ingest-pipeline.md` | "**Pre-implementation — no code written yet**" | **stale**; that design is implemented |
 
-So: the cause-graph features (§14) are in the source, documented as 0.4.0, but the three published
-package versions have not been bumped to 0.4.0. If you are pinning versions, trust the code and
-`git log`, not the `version` field. The release procedure is in `README.md` under *Releasing the
-npm packages*: bump all three `package.json` files together, merge, then
+The release procedure is in `docs/development.md` under *Releasing the npm packages*: bump all three `package.json` files together, merge, then
 `pnpm -r publish --access public` (pnpm, never `npm publish` — only pnpm rewrites the
 `workspace:^` ranges).
 
@@ -991,9 +987,9 @@ Debuginator/
 
 | Package | npm name | Published | Role |
 |---|---|---|---|
-| `packages/types` | `@bugbusterhq/types` | yes (0.3.0) | the wire-format contract |
-| `packages/sdk-node` | `@bugbusterhq/sdk-node` | yes (0.3.0) | capture, fingerprint, fold, logs, transports, Express |
-| `packages/agent` | `@bugbusterhq/agent` | yes (0.3.0) | cross-process merge, zstd, retries, breaker, spool |
+| `packages/types` | `@bugbusterhq/types` | yes (0.4.0) | the wire-format contract |
+| `packages/sdk-node` | `@bugbusterhq/sdk-node` | yes (0.4.0) | capture, fingerprint, fold, logs, transports, Express |
+| `packages/agent` | `@bugbusterhq/agent` | yes (0.4.0) | cross-process merge, zstd, retries, breaker, spool |
 | `packages/backend` | `@bugbusterhq/backend` | private | ingest + API + admin + alerts |
 | `packages/dashboard` | `@bugbusterhq/dashboard` | private | static viewer |
 | `examples/demo-app` | `@bugbusterhq/demo-app` | private | example + E2E tests |
@@ -1468,7 +1464,6 @@ Fastify 5 + MongoDB driver 6 + `zod-to-json-schema` (for OpenAPI). Private, neve
 | File | Role |
 |---|---|
 | `src/index.ts` | `startBackend()`; reads env, connects, listens on `0.0.0.0:PORT`, starts the 60 s alert sweep. Runs only when it is the process entry point (`argv[1]` check) so tests can import it. |
-| `app.ts` | **Vercel entry point.** Separate because Vercel's zero-config Fastify detection requires a recognised filename that imports fastify and calls `.listen()` in that same file. Also accepts `MONGODB_URI`. |
 | `src/build-server.ts` | `registerRoutes()` / `createServer()` / `buildServer()` — all 22 routes, query parsing, directives. |
 | `src/create-org-cli.ts` | `pnpm create-org <orgId> "<name>" <dbName> <apiKey>` — no admin token needed |
 | `src/openapi-cli.ts` | regenerates `docs/openapi.json` |
@@ -1501,7 +1496,7 @@ Fastify 5 + MongoDB driver 6 + `zod-to-json-schema` (for OpenAPI). Private, neve
 
 | File | Role |
 |---|---|
-| `notifier.ts` | `AlertNotifier` — `runAll()`, `alertScope()`, the per-org lease, the hourly cap. Long-running backends sweep every 60 s; on Vercel a cron calls `/internal/alerts/run`. |
+| `notifier.ts` | `AlertNotifier` — `runAll()`, `alertScope()`, the per-org lease, the hourly cap. Long-running backends sweep every 60 s; a scheduler can also call `/internal/alerts/run`. |
 | `spike.ts` | `detectSpike()` — pure functions, constants below |
 | `email.ts` | `renderAlertEmail()`, `renderTestEmail()` — HTML emails |
 | `brevo.ts` | `BrevoMailer` — the only place Brevo is spoken to |
@@ -1905,7 +1900,7 @@ estimated bytes); `unreferencedEvents`; plus `totalBytes` and `defaultLogRetenti
 |---|---|---|
 | `GET` / `POST` | `/internal/alerts/run` | sends every org's pending alerts. **404** neither secret set, **401** wrong. Returns `{configured, orgs, emails, alerted, errors}` |
 
-`GET` is supported because Vercel Cron sends a `GET` with `CRON_SECRET` as a bearer token.
+`GET` is supported because some schedulers only send that.
 
 ### 24.7 Documented extensions not built
 
@@ -1943,8 +1938,8 @@ See §18.2 — exactly four variables (`BUGBUSTER_AGENT_SOCKET`, `BUGBUSTER_BACK
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BUGBUSTER_CONTROL_DB_URI` | `mongodb://localhost:27017` when run locally | MongoDB URI. Vercel's `app.ts` also accepts `MONGODB_URI` |
-| `PORT` | `8080` | HTTP port (ignored on Vercel) |
+| `BUGBUSTER_CONTROL_DB_URI` | `mongodb://localhost:27017` when run locally | MongoDB URI |
+| `PORT` | `8080` | HTTP port |
 | `BUGBUSTER_LOG_RETENTION_DAYS` | `7` | default days to keep log lines. `0` = keep forever. **Blank counts as unset** |
 | `BUGBUSTER_ADMIN_TOKEN` | unset | enables the admin routes (≥ **32** chars, e.g. `openssl rand -hex 32`). Unset or blank = **404** |
 | `BUGBUSTER_BREVO_API_KEY` | unset | turns email alerts on. Unset = no email is ever sent |
@@ -1952,7 +1947,7 @@ See §18.2 — exactly four variables (`BUGBUSTER_AGENT_SOCKET`, `BUGBUSTER_BACK
 | `BUGBUSTER_ALERTS_FROM_NAME` | `BugBuster` | sender display name |
 | `BUGBUSTER_DASHBOARD_URL` | unset | makes each alert link straight to its issue |
 | `BUGBUSTER_ALERTS_MAX_PER_HOUR` | `10` | most alert emails one org gets per hour; the rest wait and go out together |
-| `BUGBUSTER_CRON_SECRET` | unset | ≥ **16** chars; enables `/internal/alerts/run`. Vercel's `CRON_SECRET` is accepted instead |
+| `BUGBUSTER_CRON_SECRET` | unset | ≥ **16** chars; enables `/internal/alerts/run`. `CRON_SECRET` is accepted instead |
 | *(code-only)* `ingestMaxBodyBytes` | `2 MiB` | Fastify body limit; not read from env |
 
 Two deliberate "blank = unset" rules, both for the same reason (`Number("") === 0`):
@@ -1984,14 +1979,12 @@ BUGBUSTER_CONTROL_DB_URI="mongodb+srv://…" BUGBUSTER_ADMIN_TOKEN="…" PORT=80
 Run it under a process manager (systemd, PM2, a container) and put it behind TLS. **Agents and SDKs
 should only ever reach it over HTTPS.**
 
-### 26.2 Backend — Vercel
+### 26.2 Backend — Docker
 
-Point a Vercel project's root at `packages/backend`. `vercel.json` builds the shared types first;
-`app.ts` is the entry point (see §19.1 for why it exists). Set the env vars above; Vercel's own
-`CRON_SECRET` is honoured for the alerts route.
+`docker build -t bugbuster-backend .` from the repo root, then run it with the env vars above. See
+`docs/self-hosting.md`.
 
-On Atlas, allowlist the backend's egress IPs — on Vercel that usually means `0.0.0.0/0` plus a
-strong database password.
+On Atlas, allowlist the backend's egress IPs.
 
 ### 26.3 The Agent — where your app runs
 
@@ -2015,6 +2008,7 @@ the process between invocations — otherwise buffered data may never be sent.
 - **0.4.0** — issues know which other service's issue caused them. Both new wire fields are
   optional, so any mix of versions keeps working; links appear once both sides of a call are 0.4.0.
   Synthetic `HandledHttpError`s got a fixed stack, so each starts one new issue after the upgrade.
+  Agent 0.3.0 loses data while its circuit breaker is open; upgrade every Agent.
 - **Logs retention era** — after upgrading from a backend older than the retention release, remove
   example events earlier versions stored but never showed: `pnpm cleanup-events --dry-run` then
   `pnpm cleanup-events`. It only deletes events no issue references and is safe to re-run.
@@ -2073,9 +2067,7 @@ curl -fsS https://bugbuster.example.com/internal/alerts/run \
   -H "Authorization: Bearer $BUGBUSTER_CRON_SECRET"
 ```
 
-A long-running Node backend calls the alert sweep itself every 60 s; on Vercel the cron in
-`vercel.json` calls it daily, and for more often you point any scheduler at it (every 5 minutes
-from cron-job.org or a GitHub Actions schedule, for example).
+A long-running Node backend calls the alert sweep itself every 60 s, so a scheduler is optional.
 
 ### 27.5 Alert behaviour, precisely
 
@@ -2308,7 +2300,7 @@ fields were both added this way, optional and tolerated by every older reader).
    `pnpm install && pnpm -r publish --access public` — **pnpm, not `npm publish`**, because only pnpm
    rewrites the inter-package `workspace:^` ranges into real versions. Each package rebuilds itself
    via `prepublishOnly`.
-3. `git tag v0.3.0 && git push origin v0.3.0`.
+3. `git tag v0.4.0 && git push origin v0.4.0`.
 
 The SDK and Agent report their own `package.json` version to the backend (`sdkVersion`), read via
 `createRequire(import.meta.url)("../package.json")` so it can never drift from what was published.
@@ -2589,7 +2581,7 @@ The same numbers are reproduced in §16.1 of this document from their source of 
 `ingest/{edge,processor}.ts`, `query/{causes,fidelity}.ts`,
 `alerts/{notifier,spike,email,brevo}.ts`,
 `db/{control,tenant,maintenance,storage-report}.ts`,
-`db/collections/{issues,issue-links,events,logs,deploys}.ts`; plus `app.ts` and `vercel.json`
+`db/collections/{issues,issue-links,events,logs,deploys}.ts`
 
 **`packages/dashboard`** — `src/index.html` (1 793 lines, no build step)
 

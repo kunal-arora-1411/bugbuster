@@ -102,7 +102,7 @@ describe("parseAlertsConfig", () => {
 });
 
 describe("parseCronSecret", () => {
-  it("reads BUGBUSTER_CRON_SECRET, or Vercel's CRON_SECRET", () => {
+  it("reads BUGBUSTER_CRON_SECRET, or CRON_SECRET", () => {
     expect(parseCronSecret({ BUGBUSTER_CRON_SECRET: "0123456789abcdef" })).toBe("0123456789abcdef");
     expect(parseCronSecret({ CRON_SECRET: "fedcba9876543210" })).toBe("fedcba9876543210");
     expect(parseCronSecret({})).toBeUndefined();

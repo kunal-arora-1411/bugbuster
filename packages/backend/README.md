@@ -30,7 +30,7 @@ data type that grows without bound, so retention is configuration:
 | Env var | Default | Meaning |
 |---|---|---|
 | `BUGBUSTER_LOG_RETENTION_DAYS` | `1` | Days to keep log lines. A MongoDB TTL index expires them on the server's receive time. `0` keeps logs forever. |
-| `BUGBUSTER_LOG_ARCHIVE_S3_BUCKET` | unset | Archive lines to S3 before deleting them (`src/archive/`); see the root README's "Archiving logs to S3". |
+| `BUGBUSTER_LOG_ARCHIVE_S3_BUCKET` | unset | Archive lines to S3 before deleting them (`src/archive/`); see `docs/self-hosting.md`, "Archiving logs to S3". |
 
 Changing it takes effect on existing data the next time a process starts — no migration.
 
