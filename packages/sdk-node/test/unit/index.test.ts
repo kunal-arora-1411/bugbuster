@@ -101,4 +101,69 @@ describe("init() end-to-end", () => {
     await client.shutdown();
     expect(answered).toBe(1); // before the fix, shutdown() returned here with the send unfinished
   });
+
+  it("falls back to init() release, lets per-call release win, and omits release when neither is set", async () => {
+    const bodies: string[] = [];
+    respondWith = (res) => res.writeHead(202).end();
+    server.removeAllListeners("request");
+    server.on("request", (req, res) => {
+      requestCount++;
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        bodies.push(Buffer.concat(chunks).toString("utf8"));
+        respondWith(res);
+      });
+    });
+
+    const readReleases = (ndjson: string): Record<string, string | undefined> => {
+      const out: Record<string, string | undefined> = {};
+      for (const line of ndjson.trim().split("\n")) {
+        if (!line) continue;
+        const item = JSON.parse(line) as {
+          type?: string;
+          payload?: { fingerprint?: string; release?: string };
+        };
+        if (item.type === "fold" && item.payload?.fingerprint) {
+          out[item.payload.fingerprint] = item.payload.release;
+        }
+      }
+      return out;
+    };
+
+    const withInit = init({
+      project: "test-app",
+      apiKey: "sk_test",
+      release: "1.4.2",
+      backendUrl: `http://127.0.0.1:${port}/ingest`,
+      agentSocketPath: "/nonexistent/bugbuster.sock",
+      flushMaxDelayMs: 60_000,
+    });
+    const errDefault = new Error("uses init release");
+    const errOverride = new Error("uses call release");
+    const fpDefault = withInit.fingerprintOf(errDefault)!;
+    const fpOverride = withInit.fingerprintOf(errOverride)!;
+    withInit.captureException(errDefault);
+    withInit.captureException(errOverride, { release: "2.0.0" });
+    await withInit.shutdown();
+
+    const firstReleases = readReleases(bodies[0]!);
+    expect(firstReleases[fpDefault]).toBe("1.4.2");
+    expect(firstReleases[fpOverride]).toBe("2.0.0");
+
+    const withoutInit = init({
+      project: "test-app",
+      apiKey: "sk_test",
+      backendUrl: `http://127.0.0.1:${port}/ingest`,
+      agentSocketPath: "/nonexistent/bugbuster.sock",
+      flushMaxDelayMs: 60_000,
+    });
+    const errNone = new Error("no release anywhere");
+    const fpNone = withoutInit.fingerprintOf(errNone)!;
+    withoutInit.captureException(errNone);
+    await withoutInit.shutdown();
+
+    const secondReleases = readReleases(bodies[1]!);
+    expect(secondReleases[fpNone]).toBeUndefined();
+  });
 });
