@@ -114,7 +114,8 @@ export const AgentConfigSchema = z.object({
       sampleIntervalMs: z.number().int().positive().default(DEFAULT_METRICS_SAMPLE_INTERVAL_MS),
       maxBufferedWindows: z.number().int().positive().default(DEFAULT_METRICS_MAX_BUFFERED_WINDOWS),
     })
-    .default({}),
+    // prefault, not default: {} goes through the schema, so the fields' own defaults apply.
+    .prefault({}),
 });
 export type AgentConfig = z.infer<typeof AgentConfigSchema>;
 

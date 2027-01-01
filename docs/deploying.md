@@ -33,7 +33,7 @@ app's own unit, so it survives app deploys. Config is written to `/etc/bugbuster
 |---|---|
 | `--socket-path` | `/var/run/bugbuster/agent.sock` (the SDK's default — leave it unless you must change both) |
 | `--spool-dir` | `/var/lib/bugbuster/spool` — failed batches wait here (up to 64 MB, 24 h) |
-| `--commit` | `main` — **pin a tag or SHA in production**, e.g. `--commit v0.4.0` |
+| `--commit` | `main` — **pin a tag or SHA in production**, e.g. `--commit v0.4.1` |
 | `--install-dir` / `--user` / `--repo-url` | `/opt/bugbuster/source` / `bugbuster` / this repo |
 
 Day-2 operations:

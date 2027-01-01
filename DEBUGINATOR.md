@@ -169,9 +169,9 @@ Read this before you file a bug about the name.
 
 | Artifact | Says | Reality |
 |---|---|---|
-| `packages/types/package.json` | `0.4.0` | matches |
-| `packages/sdk-node/package.json` | `0.4.0` | matches |
-| `packages/agent/package.json` | `0.4.0` | matches |
+| `packages/types/package.json` | `0.4.1` | matches |
+| `packages/sdk-node/package.json` | `0.4.1` | matches |
+| `packages/agent/package.json` | `0.4.1` | matches |
 | `packages/backend`, `dashboard`, `demo-app` | `0.0.0`, `private: true` | never published; correct |
 | `docs/architecture/root-cause-graph.md` | "Status: **built, for 0.4.0**" | agrees with the code |
 | `docs/architecture/ingest-pipeline.md` | "**Pre-implementation — no code written yet**" | **stale**; that design is implemented |
@@ -987,9 +987,9 @@ Debuginator/
 
 | Package | npm name | Published | Role |
 |---|---|---|---|
-| `packages/types` | `@bugbusterhq/types` | yes (0.4.0) | the wire-format contract |
-| `packages/sdk-node` | `@bugbusterhq/sdk-node` | yes (0.4.0) | capture, fingerprint, fold, logs, transports, Express |
-| `packages/agent` | `@bugbusterhq/agent` | yes (0.4.0) | cross-process merge, zstd, retries, breaker, spool |
+| `packages/types` | `@bugbusterhq/types` | yes (0.4.1) | the wire-format contract |
+| `packages/sdk-node` | `@bugbusterhq/sdk-node` | yes (0.4.1) | capture, fingerprint, fold, logs, transports, Express |
+| `packages/agent` | `@bugbusterhq/agent` | yes (0.4.1) | cross-process merge, zstd, retries, breaker, spool |
 | `packages/backend` | `@bugbusterhq/backend` | private | ingest + API + admin + alerts |
 | `packages/dashboard` | `@bugbusterhq/dashboard` | private | static viewer |
 | `examples/demo-app` | `@bugbusterhq/demo-app` | private | example + E2E tests |
@@ -1457,7 +1457,7 @@ sudo bash /opt/bugbuster/source/packages/agent/scripts/uninstall.sh
 
 ## 19. Package: `@bugbusterhq/backend`
 
-Fastify 5 + MongoDB driver 6 + `zod-to-json-schema` (for OpenAPI). Private, never published.
+Fastify 5 + MongoDB driver 6 + `zod` (for OpenAPI). Private, never published.
 
 ### 19.1 Entry points
 
@@ -2008,6 +2008,7 @@ the process between invocations — otherwise buffered data may never be sent.
 - **0.4.0** — issues know which other service's issue caused them. Both new wire fields are
   optional, so any mix of versions keeps working; links appear once both sides of a call are 0.4.0.
   Synthetic `HandledHttpError`s got a fixed stack, so each starts one new issue after the upgrade.
+- **0.4.1** — `init()`'s `release` is recorded on issues; zod 4 (GHSA-mrhx-c7xc-m3w5). No wire change.
   Agent 0.3.0 loses data while its circuit breaker is open; upgrade every Agent.
 - **Logs retention era** — after upgrading from a backend older than the retention release, remove
   example events earlier versions stored but never showed: `pnpm cleanup-events --dry-run` then
@@ -2300,7 +2301,7 @@ fields were both added this way, optional and tolerated by every older reader).
    `pnpm install && pnpm -r publish --access public` — **pnpm, not `npm publish`**, because only pnpm
    rewrites the inter-package `workspace:^` ranges into real versions. Each package rebuilds itself
    via `prepublishOnly`.
-3. `git tag v0.4.0 && git push origin v0.4.0`.
+3. `git tag v0.4.1 && git push origin v0.4.1`.
 
 The SDK and Agent report their own `package.json` version to the backend (`sdkVersion`), read via
 `createRequire(import.meta.url)("../package.json")` so it can never drift from what was published.
