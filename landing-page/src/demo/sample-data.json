@@ -1,0 +1,3173 @@
+{
+ "endedAt": "2027-01-01T12:47:41.813Z",
+ "whoami": {
+  "orgId": "org_demo",
+  "orgName": "Demo Shop",
+  "keyName": "Default key"
+ },
+ "issues": [
+  {
+   "fingerprint": "fp_badcc2ec911c935d",
+   "count": 50000,
+   "usersAffected": 0,
+   "duration": {
+    "p50": 0,
+    "p95": 0,
+    "p99": 0
+   },
+   "topEndpoints": {
+    "top": [],
+    "other": 0
+   },
+   "releases": [
+    "demo"
+   ],
+   "firstSeen": "2027-01-01T12:47:41.141Z",
+   "lastSeen": "2027-01-01T12:47:41.813Z",
+   "exemplarRefs": [
+    {
+     "eventId": "f1c07dd7-ad8b-46af-bccc-f52685d6d5b1",
+     "role": "one-novel-stack"
+    },
+    {
+     "eventId": "3a2b9b20-6f73-44f1-84bb-04ba58ce73af",
+     "role": "last"
+    },
+    {
+     "eventId": "1ed10d96-2afe-4626-8718-92f2b2666bb3",
+     "role": "first"
+    },
+    {
+     "eventId": "b8003e73-5156-4596-b5ae-52aff7f1e015",
+     "role": "last"
+    }
+   ],
+   "adjustedCount": 1,
+   "title": {
+    "type": "PaymentGatewayTimeout",
+    "message": "Payment gateway did not answer within 5000 ms"
+   },
+   "services": [
+    "payments"
+   ],
+   "environments": [
+    "production"
+   ],
+   "fidelity": {
+    "isExact": true,
+    "adjustedCount": 1
+   }
+  },
+  {
+   "fingerprint": "fp_679e01d84a9215bd",
+   "count": 7,
+   "usersAffected": 0,
+   "duration": {
+    "p50": 0,
+    "p95": 0,
+    "p99": 0
+   },
+   "topEndpoints": {
+    "top": [],
+    "other": 0
+   },
+   "releases": [
+    "demo"
+   ],
+   "firstSeen": "2027-01-01T12:47:35.874Z",
+   "lastSeen": "2027-01-01T12:47:35.874Z",
+   "exemplarRefs": [
+    {
+     "eventId": "42bc55d1-1c36-4a9a-86a5-7e0f577fdb58",
+     "role": "one-novel-stack"
+    },
+    {
+     "eventId": "ce927459-ae41-4929-9a1b-d089b24539fa",
+     "role": "last"
+    }
+   ],
+   "adjustedCount": 1,
+   "title": {
+    "type": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'currency')"
+   },
+   "services": [
+    "billing"
+   ],
+   "environments": [
+    "production"
+   ],
+   "fidelity": {
+    "isExact": true,
+    "adjustedCount": 1
+   }
+  },
+  {
+   "fingerprint": "fp_b51f1a6168e35900",
+   "count": 40,
+   "usersAffected": 0,
+   "duration": {
+    "p50": 0,
+    "p95": 0,
+    "p99": 0
+   },
+   "topEndpoints": {
+    "top": [],
+    "other": 0
+   },
+   "releases": [
+    "demo"
+   ],
+   "firstSeen": "2027-01-01T12:47:35.853Z",
+   "lastSeen": "2027-01-01T12:47:35.853Z",
+   "exemplarRefs": [
+    {
+     "eventId": "b29ec119-946e-4fbe-8219-ee913f78bf77",
+     "role": "one-novel-stack"
+    },
+    {
+     "eventId": "1f337954-f1ea-4dc3-aa7f-13c223788e8b",
+     "role": "last"
+    }
+   ],
+   "adjustedCount": 1,
+   "title": {
+    "type": "HandledHttpError:GET:/checkout",
+    "message": "HTTP 500: GET /checkout"
+   },
+   "services": [
+    "checkout"
+   ],
+   "environments": [
+    "production"
+   ],
+   "causedBy": {
+    "fingerprint": "fp_0f10beaaa5d2ae5b",
+    "count": 40,
+    "share": 1
+   },
+   "fidelity": {
+    "isExact": true,
+    "adjustedCount": 1
+   }
+  },
+  {
+   "fingerprint": "fp_0f10beaaa5d2ae5b",
+   "count": 40,
+   "usersAffected": 0,
+   "duration": {
+    "p50": 0,
+    "p95": 0,
+    "p99": 0
+   },
+   "topEndpoints": {
+    "top": [],
+    "other": 0
+   },
+   "releases": [
+    "demo"
+   ],
+   "firstSeen": "2027-01-01T12:47:35.831Z",
+   "lastSeen": "2027-01-01T12:47:35.831Z",
+   "exemplarRefs": [
+    {
+     "eventId": "45a28374-84a4-4708-a652-c8e6647eb0c7",
+     "role": "one-novel-stack"
+    },
+    {
+     "eventId": "e97cccab-62a7-4baa-b85d-93776e4c06b5",
+     "role": "last"
+    }
+   ],
+   "adjustedCount": 1,
+   "title": {
+    "type": "UpstreamError",
+    "message": "inventory responded 503"
+   },
+   "services": [
+    "orders"
+   ],
+   "environments": [
+    "production"
+   ],
+   "causedBy": {
+    "fingerprint": "fp_28bd6949559b778e",
+    "count": 40,
+    "share": 1
+   },
+   "fidelity": {
+    "isExact": true,
+    "adjustedCount": 1
+   }
+  },
+  {
+   "fingerprint": "fp_28bd6949559b778e",
+   "count": 40,
+   "usersAffected": 0,
+   "duration": {
+    "p50": 0,
+    "p95": 0,
+    "p99": 0
+   },
+   "topEndpoints": {
+    "top": [],
+    "other": 0
+   },
+   "releases": [
+    "demo"
+   ],
+   "firstSeen": "2027-01-01T12:47:35.805Z",
+   "lastSeen": "2027-01-01T12:47:35.805Z",
+   "exemplarRefs": [
+    {
+     "eventId": "d5c72bed-7dd4-44a3-aa41-9c5475063d1b",
+     "role": "one-novel-stack"
+    },
+    {
+     "eventId": "357d7e98-55b8-4aef-ae75-94726f4d0cc3",
+     "role": "last"
+    }
+   ],
+   "adjustedCount": 1,
+   "title": {
+    "type": "MongoServerSelectionError",
+    "message": "Server selection timed out after 30000 ms"
+   },
+   "services": [
+    "inventory"
+   ],
+   "environments": [
+    "production"
+   ],
+   "fidelity": {
+    "isExact": true,
+    "adjustedCount": 1
+   }
+  }
+ ],
+ "issueFacets": {
+  "services": [
+   "billing",
+   "checkout",
+   "inventory",
+   "orders",
+   "payments"
+  ]
+ },
+ "exemplars": {
+  "fp_badcc2ec911c935d": {
+   "exemplars": [
+    {
+     "eventId": "f1c07dd7-ad8b-46af-bccc-f52685d6d5b1",
+     "error": {
+      "type": "PaymentGatewayTimeout",
+      "message": "Payment gateway did not answer within 5000 ms",
+      "stacktrace": "PaymentGatewayTimeout: Payment gateway did not answer within 5000 ms\n    at chargeCard (file:///demo/examples/quickstart/storm.mjs:25:9)\n    at file:///demo/examples/quickstart/storm.mjs:31:7\n    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)"
+     },
+     "exemplarRole": "one-novel-stack",
+     "fingerprint": "fp_badcc2ec911c935d",
+     "service": {
+      "name": "payments",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "chargeCard",
+      "file": "file:///demo/examples/quickstart/storm.mjs",
+      "line": 25
+     },
+     "timestamp": "2027-01-01T12:47:35.983Z",
+     "trace": {
+      "traceId": "3bd0955f-caa3-4283-aa2a-8728749c2273",
+      "spanId": "3b35ce6f-9317-48fc-9e19-b41c3a9c9447"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "3a2b9b20-6f73-44f1-84bb-04ba58ce73af",
+     "error": {
+      "type": "PaymentGatewayTimeout",
+      "message": "Payment gateway did not answer within 5000 ms",
+      "stacktrace": "PaymentGatewayTimeout: Payment gateway did not answer within 5000 ms\n    at chargeCard (file:///demo/examples/quickstart/storm.mjs:25:9)\n    at file:///demo/examples/quickstart/storm.mjs:31:7"
+     },
+     "exemplarRole": "last",
+     "fingerprint": "fp_badcc2ec911c935d",
+     "service": {
+      "name": "payments",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "chargeCard",
+      "file": "file:///demo/examples/quickstart/storm.mjs",
+      "line": 25
+     },
+     "timestamp": "2027-01-01T12:47:40.898Z",
+     "trace": {
+      "traceId": "6f3857e2-fa06-469f-91ce-23fc720fae35",
+      "spanId": "0bed3c0c-aeaa-4652-bb0e-c2c3f30c148d"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "1ed10d96-2afe-4626-8718-92f2b2666bb3",
+     "error": {
+      "type": "PaymentGatewayTimeout",
+      "message": "Payment gateway did not answer within 5000 ms",
+      "stacktrace": "PaymentGatewayTimeout: Payment gateway did not answer within 5000 ms\n    at chargeCard (file:///demo/examples/quickstart/storm.mjs:25:9)\n    at file:///demo/examples/quickstart/storm.mjs:31:7\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processTimers (node:internal/timers:518:9)"
+     },
+     "exemplarRole": "first",
+     "fingerprint": "fp_badcc2ec911c935d",
+     "service": {
+      "name": "payments",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "chargeCard",
+      "file": "file:///demo/examples/quickstart/storm.mjs",
+      "line": 25
+     },
+     "timestamp": "2027-01-01T12:47:41.111Z",
+     "trace": {
+      "traceId": "34f02b85-d735-4004-9005-6542bc9c9962",
+      "spanId": "f9014dca-fe63-48c7-be1c-0b41014e5014"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "b8003e73-5156-4596-b5ae-52aff7f1e015",
+     "error": {
+      "type": "PaymentGatewayTimeout",
+      "message": "Payment gateway did not answer within 5000 ms",
+      "stacktrace": "PaymentGatewayTimeout: Payment gateway did not answer within 5000 ms\n    at chargeCard (file:///demo/examples/quickstart/storm.mjs:25:9)\n    at file:///demo/examples/quickstart/storm.mjs:31:7"
+     },
+     "exemplarRole": "last",
+     "fingerprint": "fp_badcc2ec911c935d",
+     "service": {
+      "name": "payments",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "chargeCard",
+      "file": "file:///demo/examples/quickstart/storm.mjs",
+      "line": 25
+     },
+     "timestamp": "2027-01-01T12:47:41.693Z",
+     "trace": {
+      "traceId": "eff3da73-af29-4fb0-95a7-976db3718660",
+      "spanId": "a8b0b78b-1020-452b-92d0-5cf196ace30a"
+     },
+     "type": "exception"
+    }
+   ]
+  },
+  "fp_679e01d84a9215bd": {
+   "exemplars": [
+    {
+     "eventId": "42bc55d1-1c36-4a9a-86a5-7e0f577fdb58",
+     "error": {
+      "type": "TypeError",
+      "message": "Cannot read properties of undefined (reading 'currency')",
+      "stacktrace": "TypeError: Cannot read properties of undefined (reading 'currency')\n    at file:///demo/examples/root-cause-demo/traffic.mjs:95:5\n    at file:///demo/examples/root-cause-demo/traffic.mjs:38:23\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at runWithContext (file:///demo/packages/sdk-node/dist/context.js:4:20)\n    at file:///demo/packages/sdk-node/dist/integrations/express.js:175:39\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at Object.requestHandler (file:///demo/packages/sdk-node/dist/integrations/express.js:175:22)\n    at Server.<anonymous> (file:///demo/examples/root-cause-demo/traffic.mjs:36:8)\n    at Server.emit (node:events:519:28)\n    at parserOnIncoming (node:_http_server:1199:12)"
+     },
+     "exemplarRole": "one-novel-stack",
+     "fingerprint": "fp_679e01d84a9215bd",
+     "service": {
+      "name": "billing",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "<anonymous>",
+      "file": "file:///demo/examples/root-cause-demo/traffic.mjs",
+      "line": 95
+     },
+     "timestamp": "2027-01-01T12:47:35.768Z",
+     "trace": {
+      "traceId": "bec411db582488f82e40e7c1aac4aa0d",
+      "spanId": "5a20053764b316bb"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "ce927459-ae41-4929-9a1b-d089b24539fa",
+     "error": {
+      "type": "TypeError",
+      "message": "Cannot read properties of undefined (reading 'currency')",
+      "stacktrace": "TypeError: Cannot read properties of undefined (reading 'currency')\n    at file:///demo/examples/root-cause-demo/traffic.mjs:95:5\n    at file:///demo/examples/root-cause-demo/traffic.mjs:38:23\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at runWithContext (file:///demo/packages/sdk-node/dist/context.js:4:20)\n    at file:///demo/packages/sdk-node/dist/integrations/express.js:175:39\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at Object.requestHandler (file:///demo/packages/sdk-node/dist/integrations/express.js:175:22)\n    at Server.<anonymous> (file:///demo/examples/root-cause-demo/traffic.mjs:36:8)\n    at Server.emit (node:events:519:28)\n    at parserOnIncoming (node:_http_server:1199:12)"
+     },
+     "exemplarRole": "last",
+     "fingerprint": "fp_679e01d84a9215bd",
+     "service": {
+      "name": "billing",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "<anonymous>",
+      "file": "file:///demo/examples/root-cause-demo/traffic.mjs",
+      "line": 95
+     },
+     "timestamp": "2027-01-01T12:47:35.773Z",
+     "trace": {
+      "traceId": "1ca957d095fa437601cd53b941603343",
+      "spanId": "e34e4230ab987a60"
+     },
+     "type": "exception"
+    }
+   ]
+  },
+  "fp_b51f1a6168e35900": {
+   "exemplars": [
+    {
+     "eventId": "b29ec119-946e-4fbe-8219-ee913f78bf77",
+     "causedBy": "fp_0f10beaaa5d2ae5b",
+     "error": {
+      "type": "HandledHttpError:GET:/checkout",
+      "message": "HTTP 500: GET /checkout",
+      "stacktrace": "HandledHttpError:GET:/checkout: HTTP 500: GET /checkout\n    at respond (bugbuster/express:1:1)"
+     },
+     "exemplarRole": "one-novel-stack",
+     "fingerprint": "fp_b51f1a6168e35900",
+     "service": {
+      "name": "checkout",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "respond",
+      "file": "bugbuster/express",
+      "line": 1
+     },
+     "timestamp": "2027-01-01T12:47:35.636Z",
+     "trace": {
+      "traceId": "506fd3a02d941a035a84628c632051db",
+      "spanId": "66901b36dee141fa"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "1f337954-f1ea-4dc3-aa7f-13c223788e8b",
+     "causedBy": "fp_0f10beaaa5d2ae5b",
+     "error": {
+      "type": "HandledHttpError:GET:/checkout",
+      "message": "HTTP 500: GET /checkout",
+      "stacktrace": "HandledHttpError:GET:/checkout: HTTP 500: GET /checkout\n    at respond (bugbuster/express:1:1)"
+     },
+     "exemplarRole": "last",
+     "fingerprint": "fp_b51f1a6168e35900",
+     "service": {
+      "name": "checkout",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "respond",
+      "file": "bugbuster/express",
+      "line": 1
+     },
+     "timestamp": "2027-01-01T12:47:35.767Z",
+     "trace": {
+      "traceId": "cff61717fb442ce4b91ddb7b9bf84176",
+      "spanId": "aaf60080c7747c3c"
+     },
+     "type": "exception"
+    }
+   ]
+  },
+  "fp_0f10beaaa5d2ae5b": {
+   "exemplars": [
+    {
+     "eventId": "45a28374-84a4-4708-a652-c8e6647eb0c7",
+     "causedBy": "fp_28bd6949559b778e",
+     "error": {
+      "type": "UpstreamError",
+      "message": "inventory responded 503",
+      "stacktrace": "UpstreamError: inventory responded 503\n    at file:///demo/examples/root-cause-demo/traffic.mjs:78:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)"
+     },
+     "exemplarRole": "one-novel-stack",
+     "fingerprint": "fp_0f10beaaa5d2ae5b",
+     "service": {
+      "name": "orders",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "<anonymous>",
+      "file": "file:///demo/examples/root-cause-demo/traffic.mjs",
+      "line": 78
+     },
+     "timestamp": "2027-01-01T12:47:35.634Z",
+     "trace": {
+      "traceId": "506fd3a02d941a035a84628c632051db",
+      "spanId": "7eac291023179286",
+      "parentSpanId": "66901b36dee141fa"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "e97cccab-62a7-4baa-b85d-93776e4c06b5",
+     "causedBy": "fp_28bd6949559b778e",
+     "error": {
+      "type": "UpstreamError",
+      "message": "inventory responded 503",
+      "stacktrace": "UpstreamError: inventory responded 503\n    at file:///demo/examples/root-cause-demo/traffic.mjs:78:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)"
+     },
+     "exemplarRole": "last",
+     "fingerprint": "fp_0f10beaaa5d2ae5b",
+     "service": {
+      "name": "orders",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "<anonymous>",
+      "file": "file:///demo/examples/root-cause-demo/traffic.mjs",
+      "line": 78
+     },
+     "timestamp": "2027-01-01T12:47:35.766Z",
+     "trace": {
+      "traceId": "cff61717fb442ce4b91ddb7b9bf84176",
+      "spanId": "2ffe7752fcfba634",
+      "parentSpanId": "aaf60080c7747c3c"
+     },
+     "type": "exception"
+    }
+   ]
+  },
+  "fp_28bd6949559b778e": {
+   "exemplars": [
+    {
+     "eventId": "d5c72bed-7dd4-44a3-aa41-9c5475063d1b",
+     "error": {
+      "type": "MongoServerSelectionError",
+      "message": "Server selection timed out after 30000 ms",
+      "stacktrace": "MongoServerSelectionError: Server selection timed out after 30000 ms\n    at reserveStock (file:///demo/examples/root-cause-demo/traffic.mjs:59:9)\n    at file:///demo/examples/root-cause-demo/traffic.mjs:65:11\n    at file:///demo/examples/root-cause-demo/traffic.mjs:38:23\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at runWithContext (file:///demo/packages/sdk-node/dist/context.js:4:20)\n    at file:///demo/packages/sdk-node/dist/integrations/express.js:175:39\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at Object.requestHandler (file:///demo/packages/sdk-node/dist/integrations/express.js:175:22)\n    at Server.<anonymous> (file:///demo/examples/root-cause-demo/traffic.mjs:36:8)\n    at Server.emit (node:events:519:28)"
+     },
+     "exemplarRole": "one-novel-stack",
+     "fingerprint": "fp_28bd6949559b778e",
+     "service": {
+      "name": "inventory",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "reserveStock",
+      "file": "file:///demo/examples/root-cause-demo/traffic.mjs",
+      "line": 59
+     },
+     "timestamp": "2027-01-01T12:47:35.625Z",
+     "trace": {
+      "traceId": "506fd3a02d941a035a84628c632051db",
+      "spanId": "0d98ebc68fea49dd",
+      "parentSpanId": "7eac291023179286"
+     },
+     "type": "exception"
+    },
+    {
+     "eventId": "357d7e98-55b8-4aef-ae75-94726f4d0cc3",
+     "error": {
+      "type": "MongoServerSelectionError",
+      "message": "Server selection timed out after 30000 ms",
+      "stacktrace": "MongoServerSelectionError: Server selection timed out after 30000 ms\n    at reserveStock (file:///demo/examples/root-cause-demo/traffic.mjs:59:9)\n    at file:///demo/examples/root-cause-demo/traffic.mjs:65:11\n    at file:///demo/examples/root-cause-demo/traffic.mjs:38:23\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at runWithContext (file:///demo/packages/sdk-node/dist/context.js:4:20)\n    at file:///demo/packages/sdk-node/dist/integrations/express.js:175:39\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at Object.requestHandler (file:///demo/packages/sdk-node/dist/integrations/express.js:175:22)\n    at Server.<anonymous> (file:///demo/examples/root-cause-demo/traffic.mjs:36:8)\n    at Server.emit (node:events:519:28)"
+     },
+     "exemplarRole": "last",
+     "fingerprint": "fp_28bd6949559b778e",
+     "service": {
+      "name": "inventory",
+      "version": "demo",
+      "environment": "production"
+     },
+     "source": {
+      "function": "reserveStock",
+      "file": "file:///demo/examples/root-cause-demo/traffic.mjs",
+      "line": 59
+     },
+     "timestamp": "2027-01-01T12:47:35.766Z",
+     "trace": {
+      "traceId": "cff61717fb442ce4b91ddb7b9bf84176",
+      "spanId": "31a586edcb3fc7a3",
+      "parentSpanId": "2ffe7752fcfba634"
+     },
+     "type": "exception"
+    }
+   ]
+  }
+ },
+ "causes": {
+  "fp_badcc2ec911c935d": {
+   "rootCause": null,
+   "causedBy": [],
+   "caused": []
+  },
+  "fp_679e01d84a9215bd": {
+   "rootCause": null,
+   "causedBy": [],
+   "caused": []
+  },
+  "fp_b51f1a6168e35900": {
+   "rootCause": {
+    "issue": {
+     "fingerprint": "fp_28bd6949559b778e",
+     "count": 40,
+     "usersAffected": 0,
+     "duration": {
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+     },
+     "topEndpoints": {
+      "top": [],
+      "other": 0
+     },
+     "releases": [
+      "demo"
+     ],
+     "firstSeen": "2027-01-01T12:47:35.805Z",
+     "lastSeen": "2027-01-01T12:47:35.805Z",
+     "exemplarRefs": [
+      {
+       "eventId": "d5c72bed-7dd4-44a3-aa41-9c5475063d1b",
+       "role": "one-novel-stack"
+      },
+      {
+       "eventId": "357d7e98-55b8-4aef-ae75-94726f4d0cc3",
+       "role": "last"
+      }
+     ],
+     "adjustedCount": 1,
+     "title": {
+      "type": "MongoServerSelectionError",
+      "message": "Server selection timed out after 30000 ms"
+     },
+     "services": [
+      "inventory"
+     ],
+     "environments": [
+      "production"
+     ],
+     "fidelity": {
+      "isExact": true,
+      "adjustedCount": 1
+     }
+    },
+    "path": [
+     "fp_b51f1a6168e35900",
+     "fp_0f10beaaa5d2ae5b",
+     "fp_28bd6949559b778e"
+    ]
+   },
+   "causedBy": [
+    {
+     "issue": {
+      "fingerprint": "fp_0f10beaaa5d2ae5b",
+      "count": 40,
+      "usersAffected": 0,
+      "duration": {
+       "p50": 0,
+       "p95": 0,
+       "p99": 0
+      },
+      "topEndpoints": {
+       "top": [],
+       "other": 0
+      },
+      "releases": [
+       "demo"
+      ],
+      "firstSeen": "2027-01-01T12:47:35.831Z",
+      "lastSeen": "2027-01-01T12:47:35.831Z",
+      "exemplarRefs": [
+       {
+        "eventId": "45a28374-84a4-4708-a652-c8e6647eb0c7",
+        "role": "one-novel-stack"
+       },
+       {
+        "eventId": "e97cccab-62a7-4baa-b85d-93776e4c06b5",
+        "role": "last"
+       }
+      ],
+      "adjustedCount": 1,
+      "title": {
+       "type": "UpstreamError",
+       "message": "inventory responded 503"
+      },
+      "services": [
+       "orders"
+      ],
+      "environments": [
+       "production"
+      ],
+      "fidelity": {
+       "isExact": true,
+       "adjustedCount": 1
+      }
+     },
+     "count": 40,
+     "share": 1
+    }
+   ],
+   "caused": []
+  },
+  "fp_0f10beaaa5d2ae5b": {
+   "rootCause": {
+    "issue": {
+     "fingerprint": "fp_28bd6949559b778e",
+     "count": 40,
+     "usersAffected": 0,
+     "duration": {
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+     },
+     "topEndpoints": {
+      "top": [],
+      "other": 0
+     },
+     "releases": [
+      "demo"
+     ],
+     "firstSeen": "2027-01-01T12:47:35.805Z",
+     "lastSeen": "2027-01-01T12:47:35.805Z",
+     "exemplarRefs": [
+      {
+       "eventId": "d5c72bed-7dd4-44a3-aa41-9c5475063d1b",
+       "role": "one-novel-stack"
+      },
+      {
+       "eventId": "357d7e98-55b8-4aef-ae75-94726f4d0cc3",
+       "role": "last"
+      }
+     ],
+     "adjustedCount": 1,
+     "title": {
+      "type": "MongoServerSelectionError",
+      "message": "Server selection timed out after 30000 ms"
+     },
+     "services": [
+      "inventory"
+     ],
+     "environments": [
+      "production"
+     ],
+     "fidelity": {
+      "isExact": true,
+      "adjustedCount": 1
+     }
+    },
+    "path": [
+     "fp_0f10beaaa5d2ae5b",
+     "fp_28bd6949559b778e"
+    ]
+   },
+   "causedBy": [
+    {
+     "issue": {
+      "fingerprint": "fp_28bd6949559b778e",
+      "count": 40,
+      "usersAffected": 0,
+      "duration": {
+       "p50": 0,
+       "p95": 0,
+       "p99": 0
+      },
+      "topEndpoints": {
+       "top": [],
+       "other": 0
+      },
+      "releases": [
+       "demo"
+      ],
+      "firstSeen": "2027-01-01T12:47:35.805Z",
+      "lastSeen": "2027-01-01T12:47:35.805Z",
+      "exemplarRefs": [
+       {
+        "eventId": "d5c72bed-7dd4-44a3-aa41-9c5475063d1b",
+        "role": "one-novel-stack"
+       },
+       {
+        "eventId": "357d7e98-55b8-4aef-ae75-94726f4d0cc3",
+        "role": "last"
+       }
+      ],
+      "adjustedCount": 1,
+      "title": {
+       "type": "MongoServerSelectionError",
+       "message": "Server selection timed out after 30000 ms"
+      },
+      "services": [
+       "inventory"
+      ],
+      "environments": [
+       "production"
+      ],
+      "fidelity": {
+       "isExact": true,
+       "adjustedCount": 1
+      }
+     },
+     "count": 40,
+     "share": 1
+    }
+   ],
+   "caused": [
+    {
+     "issue": {
+      "fingerprint": "fp_b51f1a6168e35900",
+      "count": 40,
+      "usersAffected": 0,
+      "duration": {
+       "p50": 0,
+       "p95": 0,
+       "p99": 0
+      },
+      "topEndpoints": {
+       "top": [],
+       "other": 0
+      },
+      "releases": [
+       "demo"
+      ],
+      "firstSeen": "2027-01-01T12:47:35.853Z",
+      "lastSeen": "2027-01-01T12:47:35.853Z",
+      "exemplarRefs": [
+       {
+        "eventId": "b29ec119-946e-4fbe-8219-ee913f78bf77",
+        "role": "one-novel-stack"
+       },
+       {
+        "eventId": "1f337954-f1ea-4dc3-aa7f-13c223788e8b",
+        "role": "last"
+       }
+      ],
+      "adjustedCount": 1,
+      "title": {
+       "type": "HandledHttpError:GET:/checkout",
+       "message": "HTTP 500: GET /checkout"
+      },
+      "services": [
+       "checkout"
+      ],
+      "environments": [
+       "production"
+      ],
+      "fidelity": {
+       "isExact": true,
+       "adjustedCount": 1
+      }
+     },
+     "count": 40,
+     "share": 1
+    }
+   ]
+  },
+  "fp_28bd6949559b778e": {
+   "rootCause": null,
+   "causedBy": [],
+   "caused": [
+    {
+     "issue": {
+      "fingerprint": "fp_0f10beaaa5d2ae5b",
+      "count": 40,
+      "usersAffected": 0,
+      "duration": {
+       "p50": 0,
+       "p95": 0,
+       "p99": 0
+      },
+      "topEndpoints": {
+       "top": [],
+       "other": 0
+      },
+      "releases": [
+       "demo"
+      ],
+      "firstSeen": "2027-01-01T12:47:35.831Z",
+      "lastSeen": "2027-01-01T12:47:35.831Z",
+      "exemplarRefs": [
+       {
+        "eventId": "45a28374-84a4-4708-a652-c8e6647eb0c7",
+        "role": "one-novel-stack"
+       },
+       {
+        "eventId": "e97cccab-62a7-4baa-b85d-93776e4c06b5",
+        "role": "last"
+       }
+      ],
+      "adjustedCount": 1,
+      "title": {
+       "type": "UpstreamError",
+       "message": "inventory responded 503"
+      },
+      "services": [
+       "orders"
+      ],
+      "environments": [
+       "production"
+      ],
+      "fidelity": {
+       "isExact": true,
+       "adjustedCount": 1
+      }
+     },
+     "count": 40,
+     "share": 1
+    }
+   ]
+  }
+ },
+ "logs": [
+  {
+   "logId": "01a2d14a9556-000078-155ce0f1",
+   "timestamp": "2027-01-01T12:47:35.766Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "cff61717fb442ce4b91ddb7b9bf84176",
+    "spanId": "31a586edcb3fc7a3"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9555-000077-43614b39",
+   "timestamp": "2027-01-01T12:47:35.765Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "cff61717fb442ce4b91ddb7b9bf84176",
+    "spanId": "2ffe7752fcfba634"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9555-000076-bc7307a9",
+   "timestamp": "2027-01-01T12:47:35.765Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "cff61717fb442ce4b91ddb7b9bf84176",
+    "spanId": "aaf60080c7747c3c"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9554-000075-3d808010",
+   "timestamp": "2027-01-01T12:47:35.764Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "f86d71ea8ed803b0acbb71f662321fdb",
+    "spanId": "c25b1dc88dec8f7b"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9553-000074-657f48b8",
+   "timestamp": "2027-01-01T12:47:35.763Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "f86d71ea8ed803b0acbb71f662321fdb",
+    "spanId": "194df1015aeac4ef"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9553-000073-bc7404ee",
+   "timestamp": "2027-01-01T12:47:35.763Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "f86d71ea8ed803b0acbb71f662321fdb",
+    "spanId": "56cb8558d11b527a"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9552-000072-d283c4d4",
+   "timestamp": "2027-01-01T12:47:35.762Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "e48c603f15f3f4e38f925b771a4b5ae1",
+    "spanId": "d2ef219875dd9679"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9551-000071-62d62daf",
+   "timestamp": "2027-01-01T12:47:35.761Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "e48c603f15f3f4e38f925b771a4b5ae1",
+    "spanId": "51877a167b87da2a"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9551-000070-6ff747b7",
+   "timestamp": "2027-01-01T12:47:35.761Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "e48c603f15f3f4e38f925b771a4b5ae1",
+    "spanId": "f5079917999cffd9"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a954e-00006f-36f37892",
+   "timestamp": "2027-01-01T12:47:35.758Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "650400f3a366d204d951b0c6acbf97d6",
+    "spanId": "1b555b28c1d728a0"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a954d-00006e-2c0c44de",
+   "timestamp": "2027-01-01T12:47:35.757Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "650400f3a366d204d951b0c6acbf97d6",
+    "spanId": "295ea7dc2a2f3ed7"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a954d-00006d-c59a91a5",
+   "timestamp": "2027-01-01T12:47:35.757Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "650400f3a366d204d951b0c6acbf97d6",
+    "spanId": "9c8661e1bcfd28f7"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a954b-00006c-d9c3267e",
+   "timestamp": "2027-01-01T12:47:35.755Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "50b374d80ff78e4636bfcc5bd153aa64",
+    "spanId": "29bbe7ccd59a4d90"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a954b-00006b-c6594a75",
+   "timestamp": "2027-01-01T12:47:35.755Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "50b374d80ff78e4636bfcc5bd153aa64",
+    "spanId": "88627531b8610cb0"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a954b-00006a-d813a51c",
+   "timestamp": "2027-01-01T12:47:35.755Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "50b374d80ff78e4636bfcc5bd153aa64",
+    "spanId": "297a5c3fd1994882"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9549-000069-ca7e965c",
+   "timestamp": "2027-01-01T12:47:35.753Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "28f1387350562b08ca4f789450a052f8",
+    "spanId": "6aaf6bd66eff695d"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9548-000068-968dfb1f",
+   "timestamp": "2027-01-01T12:47:35.752Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "28f1387350562b08ca4f789450a052f8",
+    "spanId": "a9fc32284dfcaec0"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9548-000067-09d380f8",
+   "timestamp": "2027-01-01T12:47:35.752Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "28f1387350562b08ca4f789450a052f8",
+    "spanId": "f4e400ef36089ae8"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9547-000066-816b49e1",
+   "timestamp": "2027-01-01T12:47:35.751Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "659b82bf844a4526da1e988ce540f88c",
+    "spanId": "3278ec5452c59f42"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9546-000065-174a8882",
+   "timestamp": "2027-01-01T12:47:35.750Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "659b82bf844a4526da1e988ce540f88c",
+    "spanId": "c06795212e72948a"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9545-000064-7a50ffda",
+   "timestamp": "2027-01-01T12:47:35.749Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "659b82bf844a4526da1e988ce540f88c",
+    "spanId": "83283f86834d1c37"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9543-000063-0c995560",
+   "timestamp": "2027-01-01T12:47:35.747Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "63578048e863f0f8ace9ac79a8f5c65f",
+    "spanId": "d08311295204abb1"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9543-000062-c395248c",
+   "timestamp": "2027-01-01T12:47:35.747Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "63578048e863f0f8ace9ac79a8f5c65f",
+    "spanId": "4bfe3b9b2fc5dfc9"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9542-000061-0798057d",
+   "timestamp": "2027-01-01T12:47:35.746Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "63578048e863f0f8ace9ac79a8f5c65f",
+    "spanId": "0750c9fa4f03c527"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9540-000060-31456040",
+   "timestamp": "2027-01-01T12:47:35.744Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "4ebefac5b506be2f18288491da6d0634",
+    "spanId": "d3be53adb719630c"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953f-00005f-d32770a4",
+   "timestamp": "2027-01-01T12:47:35.743Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "4ebefac5b506be2f18288491da6d0634",
+    "spanId": "4ffc576c18c308c6"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953f-00005e-4e058ba3",
+   "timestamp": "2027-01-01T12:47:35.743Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "4ebefac5b506be2f18288491da6d0634",
+    "spanId": "2346f7e9e8a2adc6"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953d-00005d-35444d23",
+   "timestamp": "2027-01-01T12:47:35.741Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "6c6f5090a8bb58fa697e23e4e88f53ce",
+    "spanId": "75f763266856d38c"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953d-00005c-8f2d6b0b",
+   "timestamp": "2027-01-01T12:47:35.741Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "6c6f5090a8bb58fa697e23e4e88f53ce",
+    "spanId": "82339aa20b582591"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953c-00005b-daf2b879",
+   "timestamp": "2027-01-01T12:47:35.740Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "6c6f5090a8bb58fa697e23e4e88f53ce",
+    "spanId": "bc7a6ccfab2fb79a"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953a-00005a-632f47e0",
+   "timestamp": "2027-01-01T12:47:35.738Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "2ac31249040c2b0050ab864d5516d92c",
+    "spanId": "85cbc2c467e541eb"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a953a-000059-31f89983",
+   "timestamp": "2027-01-01T12:47:35.738Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "2ac31249040c2b0050ab864d5516d92c",
+    "spanId": "204b43703dc23968"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9539-000058-9183c440",
+   "timestamp": "2027-01-01T12:47:35.737Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "2ac31249040c2b0050ab864d5516d92c",
+    "spanId": "4785980fe82d5e2f"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9537-000057-6c967faf",
+   "timestamp": "2027-01-01T12:47:35.735Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "c657a69a2872ce646a66b593bb938ede",
+    "spanId": "94ca1109bb4e9474"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9537-000056-595eeac2",
+   "timestamp": "2027-01-01T12:47:35.735Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "c657a69a2872ce646a66b593bb938ede",
+    "spanId": "9b21e46ec04d73fd"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9536-000055-45a311e4",
+   "timestamp": "2027-01-01T12:47:35.734Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "c657a69a2872ce646a66b593bb938ede",
+    "spanId": "dac6514bea42447e"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9535-000054-549ab9f1",
+   "timestamp": "2027-01-01T12:47:35.733Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "5b04d93ef1531e718ebca1ec5d659c3a",
+    "spanId": "fb5908272e57442d"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9535-000053-d5306daa",
+   "timestamp": "2027-01-01T12:47:35.733Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "5b04d93ef1531e718ebca1ec5d659c3a",
+    "spanId": "b4eaf386b2eb82ea"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9534-000052-0e15b60e",
+   "timestamp": "2027-01-01T12:47:35.732Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "5b04d93ef1531e718ebca1ec5d659c3a",
+    "spanId": "1e076ee29e51c8ea"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9533-000051-762fa6ed",
+   "timestamp": "2027-01-01T12:47:35.731Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "38126879507feb3be9495a54a2b83129",
+    "spanId": "9d24c70022812de2"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9532-000050-17e20926",
+   "timestamp": "2027-01-01T12:47:35.730Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "38126879507feb3be9495a54a2b83129",
+    "spanId": "50e4bacb5c889797"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9532-00004f-7dee6290",
+   "timestamp": "2027-01-01T12:47:35.730Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "38126879507feb3be9495a54a2b83129",
+    "spanId": "bd82d4a26c5eaac7"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9530-00004e-04cb1eac",
+   "timestamp": "2027-01-01T12:47:35.728Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "ce9629f186d2586e665dcd3ca0eb34a4",
+    "spanId": "9ccf5bf59e68d405"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a952f-00004d-94c14534",
+   "timestamp": "2027-01-01T12:47:35.727Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "ce9629f186d2586e665dcd3ca0eb34a4",
+    "spanId": "26aef44f624cf072"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a952f-00004c-585ae91a",
+   "timestamp": "2027-01-01T12:47:35.727Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "ce9629f186d2586e665dcd3ca0eb34a4",
+    "spanId": "dc1ef5991d9e9f6c"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a952d-00004b-d25abbf4",
+   "timestamp": "2027-01-01T12:47:35.725Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "d5884f64182b1084f2838223a26370f9",
+    "spanId": "652037a5b0523c04"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a952b-00004a-ea738b9c",
+   "timestamp": "2027-01-01T12:47:35.723Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "d5884f64182b1084f2838223a26370f9",
+    "spanId": "3ac27ea30a045d97"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a952b-000049-ae048bda",
+   "timestamp": "2027-01-01T12:47:35.723Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "d5884f64182b1084f2838223a26370f9",
+    "spanId": "1dc19b73529084bb"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9527-000048-e4e2bab3",
+   "timestamp": "2027-01-01T12:47:35.719Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "4e2424f024fc86029723923775f7e8cc",
+    "spanId": "f837a0632969f478"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9527-000047-eb58f06b",
+   "timestamp": "2027-01-01T12:47:35.719Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "4e2424f024fc86029723923775f7e8cc",
+    "spanId": "ecaf9b2e660c5c7c"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9526-000046-c50c235e",
+   "timestamp": "2027-01-01T12:47:35.718Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "4e2424f024fc86029723923775f7e8cc",
+    "spanId": "7f142562071c91e7"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9524-000045-43f6b4b9",
+   "timestamp": "2027-01-01T12:47:35.716Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "6170ee046b4bccd78b14a83b371786e1",
+    "spanId": "818660a57eb09f85"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9524-000044-462703db",
+   "timestamp": "2027-01-01T12:47:35.716Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "6170ee046b4bccd78b14a83b371786e1",
+    "spanId": "9ed5cfbcd70f66c5"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9523-000043-e26ec15a",
+   "timestamp": "2027-01-01T12:47:35.715Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "6170ee046b4bccd78b14a83b371786e1",
+    "spanId": "1927fd8266b9c699"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9521-000042-be09ba06",
+   "timestamp": "2027-01-01T12:47:35.713Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "1892a049ddd35b026c6813b7bb050537",
+    "spanId": "5135ec77dedc7d14"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9521-000041-8a1b6eeb",
+   "timestamp": "2027-01-01T12:47:35.713Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "1892a049ddd35b026c6813b7bb050537",
+    "spanId": "6a92b1d30217eb4c"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9520-000040-54f05e9b",
+   "timestamp": "2027-01-01T12:47:35.712Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "1892a049ddd35b026c6813b7bb050537",
+    "spanId": "2d31231741b6b9d1"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a951e-00003f-7753daa0",
+   "timestamp": "2027-01-01T12:47:35.710Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "2e6eea40d4f953ea7717aa0103551dd2",
+    "spanId": "f3c58d9be437276d"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a951e-00003e-00f98238",
+   "timestamp": "2027-01-01T12:47:35.710Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "2e6eea40d4f953ea7717aa0103551dd2",
+    "spanId": "b78f9b6c5ff8700a"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a951d-00003d-ad39ca92",
+   "timestamp": "2027-01-01T12:47:35.709Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "2e6eea40d4f953ea7717aa0103551dd2",
+    "spanId": "4db2844d775ea1a9"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a951b-00003c-c1feaf06",
+   "timestamp": "2027-01-01T12:47:35.707Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "1fd9a77a072aeac1e51fdef92461f454",
+    "spanId": "1a3c255fe8d4c580"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a951b-00003b-1b3c9817",
+   "timestamp": "2027-01-01T12:47:35.707Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "1fd9a77a072aeac1e51fdef92461f454",
+    "spanId": "af4e29a75c9fa0c1"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a951a-00003a-6947f1f1",
+   "timestamp": "2027-01-01T12:47:35.706Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "1fd9a77a072aeac1e51fdef92461f454",
+    "spanId": "023d1f4746e8cd9b"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9518-000039-bafd81fb",
+   "timestamp": "2027-01-01T12:47:35.704Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "b4ee145aa39ae0524066178aab415e7b",
+    "spanId": "866dea7b47a7bb35"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9517-000038-3f59903f",
+   "timestamp": "2027-01-01T12:47:35.703Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "b4ee145aa39ae0524066178aab415e7b",
+    "spanId": "911d4d057dc1438c"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9517-000037-ebfdcac1",
+   "timestamp": "2027-01-01T12:47:35.703Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "b4ee145aa39ae0524066178aab415e7b",
+    "spanId": "c39eaae5d6129084"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9515-000036-1d8f07fe",
+   "timestamp": "2027-01-01T12:47:35.701Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "6acf1b1c5d58ca51516c6f53dab50de4",
+    "spanId": "ddcc6937167b54b9"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9515-000035-9ee7784e",
+   "timestamp": "2027-01-01T12:47:35.701Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "6acf1b1c5d58ca51516c6f53dab50de4",
+    "spanId": "610bc143b4f3d7e4"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9514-000034-e3e805b5",
+   "timestamp": "2027-01-01T12:47:35.700Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "6acf1b1c5d58ca51516c6f53dab50de4",
+    "spanId": "066dd9b1d3373d81"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9511-000033-ea494f56",
+   "timestamp": "2027-01-01T12:47:35.697Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "8aec49eb3b4b75fb398bea86ed5ea1d4",
+    "spanId": "9b7ab7c52558b94c"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9511-000032-0a6aad6e",
+   "timestamp": "2027-01-01T12:47:35.697Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "8aec49eb3b4b75fb398bea86ed5ea1d4",
+    "spanId": "debaf1a7e813612a"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9510-000031-b9e57f99",
+   "timestamp": "2027-01-01T12:47:35.696Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "8aec49eb3b4b75fb398bea86ed5ea1d4",
+    "spanId": "721eaa9df69276fe"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a950e-000030-cb2fca36",
+   "timestamp": "2027-01-01T12:47:35.694Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "9db453c51925be4d95da51ec2a798779",
+    "spanId": "f12d3e5201233d34"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a950e-00002f-b196a6c8",
+   "timestamp": "2027-01-01T12:47:35.694Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "9db453c51925be4d95da51ec2a798779",
+    "spanId": "87d6582543ff7442"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a950d-00002e-c7cb5356",
+   "timestamp": "2027-01-01T12:47:35.693Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "9db453c51925be4d95da51ec2a798779",
+    "spanId": "9ac6ddf67e9a7895"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a950b-00002d-989d6d81",
+   "timestamp": "2027-01-01T12:47:35.691Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "aeceba39f3bc81819d10e6d6d23677cb",
+    "spanId": "f8e03169af803198"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a950a-00002c-2e2eacad",
+   "timestamp": "2027-01-01T12:47:35.690Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "aeceba39f3bc81819d10e6d6d23677cb",
+    "spanId": "8c23faccba7411af"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a950a-00002b-83afbcb0",
+   "timestamp": "2027-01-01T12:47:35.690Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "aeceba39f3bc81819d10e6d6d23677cb",
+    "spanId": "1ea84a22958c4640"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9507-00002a-47ea57d0",
+   "timestamp": "2027-01-01T12:47:35.687Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "0d9c97c830859eceb8cd7167c5d5fd99",
+    "spanId": "59aef2f152266568"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9506-000029-49e2d6ff",
+   "timestamp": "2027-01-01T12:47:35.686Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "0d9c97c830859eceb8cd7167c5d5fd99",
+    "spanId": "72b4698a3400e8e1"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9506-000028-371c808c",
+   "timestamp": "2027-01-01T12:47:35.686Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "0d9c97c830859eceb8cd7167c5d5fd99",
+    "spanId": "00939b9402a1e951"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9502-000027-fee5aeb6",
+   "timestamp": "2027-01-01T12:47:35.682Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "2cd3037ffbe8c02c186cf89286a6967d",
+    "spanId": "1a7821571a2ac7ca"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9501-000026-a7bdf940",
+   "timestamp": "2027-01-01T12:47:35.681Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "2cd3037ffbe8c02c186cf89286a6967d",
+    "spanId": "974cbfa5f26a2224"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a9500-000025-7a9e2f2a",
+   "timestamp": "2027-01-01T12:47:35.680Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "2cd3037ffbe8c02c186cf89286a6967d",
+    "spanId": "f9d6aac7c6bd3c98"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94fc-000024-c676540e",
+   "timestamp": "2027-01-01T12:47:35.676Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "dd85973afb7b796fb5ba24bd3f21108f",
+    "spanId": "c4b1a6743cf392c5"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94fb-000023-b89d2096",
+   "timestamp": "2027-01-01T12:47:35.675Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "dd85973afb7b796fb5ba24bd3f21108f",
+    "spanId": "64b07b9dafc213cd"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94fb-000022-0f7c330b",
+   "timestamp": "2027-01-01T12:47:35.675Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "dd85973afb7b796fb5ba24bd3f21108f",
+    "spanId": "d043ca6364504958"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f8-000021-d6f67816",
+   "timestamp": "2027-01-01T12:47:35.672Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "67592d6b87e896aba74bf6a001ad8fa2",
+    "spanId": "065b6a63613bc7d5"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f8-000020-8fdb93fa",
+   "timestamp": "2027-01-01T12:47:35.672Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "67592d6b87e896aba74bf6a001ad8fa2",
+    "spanId": "08ba2524be91d7e3"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f7-00001f-704b7b53",
+   "timestamp": "2027-01-01T12:47:35.671Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "67592d6b87e896aba74bf6a001ad8fa2",
+    "spanId": "63c0e1195986a882"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f5-00001e-fb59b0d5",
+   "timestamp": "2027-01-01T12:47:35.669Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "932b8db6c04c686c6f106f155b760305",
+    "spanId": "5d77c27f8969dec1"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f5-00001d-936f7737",
+   "timestamp": "2027-01-01T12:47:35.669Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "932b8db6c04c686c6f106f155b760305",
+    "spanId": "6c4e726b029463d5"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f4-00001c-8e64b86e",
+   "timestamp": "2027-01-01T12:47:35.668Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "932b8db6c04c686c6f106f155b760305",
+    "spanId": "9ae3b977016d1486"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f2-00001b-f4cbdc21",
+   "timestamp": "2027-01-01T12:47:35.666Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "4d9930d8c2ef18d877458644a8fabd74",
+    "spanId": "1c15887bbfad9626"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f1-00001a-cd1d2647",
+   "timestamp": "2027-01-01T12:47:35.665Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "4d9930d8c2ef18d877458644a8fabd74",
+    "spanId": "fe2f1544e255e3ff"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94f1-000019-18149456",
+   "timestamp": "2027-01-01T12:47:35.665Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "4d9930d8c2ef18d877458644a8fabd74",
+    "spanId": "710721c2df14b593"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ef-000018-9d2cbeeb",
+   "timestamp": "2027-01-01T12:47:35.663Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "9bd28cd1faf5925cc441ce0d0564b340",
+    "spanId": "33dc9e38a0a0495b"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ef-000017-3d154eec",
+   "timestamp": "2027-01-01T12:47:35.663Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "9bd28cd1faf5925cc441ce0d0564b340",
+    "spanId": "7d83d8c6a31ab9fc"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ef-000016-e79dbecf",
+   "timestamp": "2027-01-01T12:47:35.663Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "9bd28cd1faf5925cc441ce0d0564b340",
+    "spanId": "4ba10f78bb5e91eb"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ed-000015-9395d331",
+   "timestamp": "2027-01-01T12:47:35.661Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "5fd8be89914e08c20f0e257924af1d58",
+    "spanId": "0d8602d40d9bf67b"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ec-000014-944e12b5",
+   "timestamp": "2027-01-01T12:47:35.660Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "5fd8be89914e08c20f0e257924af1d58",
+    "spanId": "4a031cac4ba50362"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ec-000013-1718dbca",
+   "timestamp": "2027-01-01T12:47:35.660Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "5fd8be89914e08c20f0e257924af1d58",
+    "spanId": "9e767e85609eb41e"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ea-000012-918dfa89",
+   "timestamp": "2027-01-01T12:47:35.658Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "f20adf232e6dadec5e16e9af94979ca7",
+    "spanId": "3fec81c5423e22fb"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94ea-000011-8cde3b8e",
+   "timestamp": "2027-01-01T12:47:35.658Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "f20adf232e6dadec5e16e9af94979ca7",
+    "spanId": "bd802a4006c87bf2"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e9-000010-ea33a732",
+   "timestamp": "2027-01-01T12:47:35.657Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "f20adf232e6dadec5e16e9af94979ca7",
+    "spanId": "3a11384dc60981f2"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e7-00000f-208b7e87",
+   "timestamp": "2027-01-01T12:47:35.655Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "7f19d1ce821034fdf6f09db4fd28a307",
+    "spanId": "2bc231c42a3dcee7"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e7-00000e-7af51c53",
+   "timestamp": "2027-01-01T12:47:35.655Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "7f19d1ce821034fdf6f09db4fd28a307",
+    "spanId": "cf9a239c8117e0a0"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e6-00000d-0f2d07fd",
+   "timestamp": "2027-01-01T12:47:35.654Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "7f19d1ce821034fdf6f09db4fd28a307",
+    "spanId": "7a250310eea670d2"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e4-00000c-5b0eacf5",
+   "timestamp": "2027-01-01T12:47:35.652Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "e9a553422a9df3eb99c314eec1978fa2",
+    "spanId": "cee463945827ded8"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e4-00000b-65d0d205",
+   "timestamp": "2027-01-01T12:47:35.652Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "e9a553422a9df3eb99c314eec1978fa2",
+    "spanId": "2c17218415814d55"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94e3-00000a-af0504ce",
+   "timestamp": "2027-01-01T12:47:35.651Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "e9a553422a9df3eb99c314eec1978fa2",
+    "spanId": "bd0b5ca4ee114e91"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94df-000009-1b7b58f2",
+   "timestamp": "2027-01-01T12:47:35.647Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "310fb6cb08066e7d87b83a631f0bf274",
+    "spanId": "e50737b29195de5e"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94dd-000008-f43269e1",
+   "timestamp": "2027-01-01T12:47:35.645Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "310fb6cb08066e7d87b83a631f0bf274",
+    "spanId": "65963cde462527e2"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94dc-000007-5db938cd",
+   "timestamp": "2027-01-01T12:47:35.644Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "310fb6cb08066e7d87b83a631f0bf274",
+    "spanId": "15d85398035ebb60"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94d9-000006-620bd334",
+   "timestamp": "2027-01-01T12:47:35.641Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "c3308433c4707eec0e9cd1472dc069c5",
+    "spanId": "1d4c94ae6514df0c"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94d8-000005-bebbdf6f",
+   "timestamp": "2027-01-01T12:47:35.640Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "c3308433c4707eec0e9cd1472dc069c5",
+    "spanId": "6ae09c669a05e9f4"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94d7-000004-47f600d6",
+   "timestamp": "2027-01-01T12:47:35.639Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "c3308433c4707eec0e9cd1472dc069c5",
+    "spanId": "2e87c3724f7e91f5"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94c9-000003-554d5e53",
+   "timestamp": "2027-01-01T12:47:35.625Z",
+   "level": "error",
+   "message": "stock reservation failed",
+   "fields": {
+    "sku": "SKU-1042",
+    "reason": "Server selection timed out after 30000 ms"
+   },
+   "trace": {
+    "traceId": "506fd3a02d941a035a84628c632051db",
+    "spanId": "0d98ebc68fea49dd"
+   },
+   "service": {
+    "name": "inventory",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94c4-000002-71b5f1dd",
+   "timestamp": "2027-01-01T12:47:35.620Z",
+   "level": "info",
+   "message": "reserving stock",
+   "fields": {
+    "sku": "SKU-1042",
+    "quantity": 1
+   },
+   "trace": {
+    "traceId": "506fd3a02d941a035a84628c632051db",
+    "spanId": "7eac291023179286"
+   },
+   "service": {
+    "name": "orders",
+    "version": "demo",
+    "environment": "production"
+   }
+  },
+  {
+   "logId": "01a2d14a94bf-000001-b669c3eb",
+   "timestamp": "2027-01-01T12:47:35.615Z",
+   "level": "info",
+   "message": "checkout started",
+   "fields": {
+    "cartItems": 3
+   },
+   "trace": {
+    "traceId": "506fd3a02d941a035a84628c632051db",
+    "spanId": "66901b36dee141fa"
+   },
+   "service": {
+    "name": "checkout",
+    "version": "demo",
+    "environment": "production"
+   }
+  }
+ ],
+ "logFacets": {
+  "services": [
+   "checkout",
+   "inventory",
+   "orders"
+  ],
+  "environments": [
+   "production"
+  ]
+ }
+}

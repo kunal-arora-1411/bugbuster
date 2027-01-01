@@ -1,6 +1,7 @@
 const repository = "https://github.com/kunal-arora-1411/BugBuster";
 
 export const links = {
+  demo: "/demo",
   repository,
   node: `${repository}#using-bugbuster-in-your-app`,
   python: `${repository}/blob/main/sdks/python/README.md`,

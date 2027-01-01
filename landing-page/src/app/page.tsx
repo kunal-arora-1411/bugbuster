@@ -42,8 +42,8 @@ export default function Home() {
             <div className="hero-ctas">
               <p>A thousand repeats of the same error land in <em>one issue</em>, with the logs to match.</p>
               <div className="hero-buttons">
-                <Cta href="#install" variant="pink" size="lg">Set it up</Cta>
-                <Cta href={links.selfHost} variant="yellow" size="lg">Self-host it</Cta>
+                <Cta href={links.demo} variant="pink" size="lg">Try the live demo</Cta>
+                <Cta href="#install" variant="yellow" size="lg">Set it up</Cta>
               </div>
             </div>
             <Art className="hero-art marketing" src={cutout("beetle-console")} alt="" width={4290} height={1935} priority sizes="(min-width: 1024px) 80rem, 100vw" />
