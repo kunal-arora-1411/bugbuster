@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-KINDS = {"steady": 10, "storm": 1, "many-kinds": 5000}
+KINDS = {
+    "steady": 10,
+    "storm": 1,
+    "incident": 10,
+    "many-kinds": 5000,
+    "all-new": 50_000,
+    "new-under-cap": 1000,
+}
+# One dominant error and a tail of others, as in the Node benchmark's incident scenario.
+ZIPF = ("steady", "incident")
 ROUTES = ("/checkout", "/orders", "/cart", "/payments/charge", "/inventory/reserve")
 
 _types: dict[int, type[Exception]] = {}
@@ -26,7 +35,7 @@ def _draw(i: int) -> float:
 
 def kind_of(scenario: str, i: int) -> int:
     kinds = KINDS[scenario]
-    if scenario != "steady":
+    if scenario not in ZIPF:
         return i % kinds
     weights = [1 / (k + 1) for k in range(kinds)]  # one dominant error and a tail of others
     point, total = _draw(i) * sum(weights), 0.0

@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import zlib
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -22,19 +23,35 @@ def decompress(encoding: str, body: bytes) -> bytes:
         return gzip.decompress(body)
     if encoding == "deflate":
         return zlib.decompress(body)
+    if encoding == "zstd":  # the Agent compresses
+        import zstandard
+
+        return zstandard.ZstdDecompressor().decompressobj().decompress(body)
     assert not encoding, f"unexpected encoding {encoding}"
     return body
 
 
-def count_bugbuster(raw: bytes) -> tuple[int, int]:
-    delivered = lost = 0
+# A BugBuster backend keeps at most this many example events of one issue (packages/types).
+EXAMPLES_KEPT = 6
+
+
+def count_bugbuster(raw: bytes, examples: Counter[str]) -> tuple[int, int, int]:
+    """Errors delivered, errors lost, and what a backend would write: one upsert per count
+    record, plus the example events it keeps."""
+    delivered = lost = writes = 0
     for line in raw.splitlines():
         item = json.loads(line)
         if item["type"] == "fold":
             delivered += item["payload"]["count"]
+            writes += 1
+        elif item["type"] == "exemplar":
+            fingerprint = item["payload"]["fingerprint"]
+            if examples[fingerprint] < EXAMPLES_KEPT:
+                examples[fingerprint] += 1
+                writes += 1
         elif item["type"] == "meta":
             lost += item["payload"]["droppedQuota"] + item["payload"]["sampledOut"]
-    return delivered, lost
+    return delivered, lost, writes
 
 
 def count_sentry(raw: bytes) -> tuple[int, int]:
@@ -73,16 +90,21 @@ def summarize() -> dict[str, int]:
         batch = list(received)
         received.clear()
     stats = {"requests": len(batch), "wire_bytes": 0, "gzip_bytes": 0, "delivered": 0, "lost": 0}
+    stats["writes"] = 0
+    examples: Counter[str] = Counter()
     for path, encoding, body in batch:
         raw = decompress(encoding, body)
         stats["wire_bytes"] += len(body)
         stats["gzip_bytes"] += len(gzip.compress(raw, 6))
-        count = count_bugbuster if path.startswith("/ingest") else count_otel
-        if "/envelope" in path:
-            count = count_sentry
-        delivered, lost = count(raw)
+        if path.startswith("/ingest"):
+            delivered, lost, writes = count_bugbuster(raw, examples)
+        else:
+            # Sentry and OpenTelemetry: one record for every error they deliver.
+            delivered, lost = (count_sentry if "/envelope" in path else count_otel)(raw)
+            writes = delivered
         stats["delivered"] += delivered
         stats["lost"] += lost
+        stats["writes"] += writes
     return stats
 
 

@@ -9,6 +9,7 @@ from typing import Any
 LABELS = {
     "none": "no telemetry (baseline)",
     "bugbuster": "BugBuster",
+    "bugbuster-agent": "BugBuster, via Agent",
     "sentry": "Sentry",
     "sentry-lean": "Sentry, without local variables and source lines",
     "otel": "OpenTelemetry",
@@ -22,26 +23,34 @@ class Sdk:
     flush: Callable[[], None]
 
 
-def start(name: str, collector: str) -> Sdk:
+def start(name: str, collector: str, agent_socket: str | None = None) -> Sdk:
     if name == "none":
         return Sdk(lambda error, route: None, lambda: None)
-    if name == "bugbuster":
-        return _bugbuster(collector)
+    if name.startswith("bugbuster"):
+        return _bugbuster(collector, agent_socket if name == "bugbuster-agent" else None)
     if name.startswith("sentry"):
         return _sentry(name, collector)
     return _otel(collector)
 
 
-def _bugbuster(collector: str) -> Sdk:
+def bugbuster_init(collector: str, agent_socket: str | None) -> None:
+    """Direct to the backend, or through an Agent, which then does the sending."""
     import bugbuster
 
     on = bugbuster.init(
         project="storefront",
         api_key="bench",
         backend_url=collector,
-        agent_socket_path="/nonexistent",  # never an Agent that happens to run on this machine
+        # Direct mode must never pick up an Agent that happens to run on this machine.
+        agent_socket_path=agent_socket or "/nonexistent",
     )
     assert on
+
+
+def _bugbuster(collector: str, agent_socket: str | None) -> Sdk:
+    import bugbuster
+
+    bugbuster_init(collector, agent_socket)
 
     def flush() -> None:
         bugbuster.flush(FLUSH_SECONDS)
