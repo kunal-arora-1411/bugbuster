@@ -601,7 +601,7 @@
       </div>
       <div class="status" id="logsError" role="alert"></div>
       <div class="loglist">
-        <div class="log-head" aria-hidden="true"><span>Time (IST)</span><span>Level</span><span>Service</span><span>Message</span></div>
+        <div class="log-head" aria-hidden="true"><span>Local time</span><span>Level</span><span>Service</span><span>Message</span></div>
         <div id="logsList" aria-label="Log lines"></div>
         <div class="empty" id="logsEmpty" hidden></div>
       </div>
@@ -735,7 +735,7 @@
      textContent, never as HTML.
      ============================================================================================= */
   const $ = (id) => document.getElementById(id);
-  const TZ = "Asia/Kolkata"; // the org's own timezone; the wire format itself stays UTC
+  const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone; // viewer's timezone; the wire format itself stays UTC
 
   /* ---- saved applications ----------------------------------------------------------------------
      One entry per application (an organization on a backend): its backend URL, its API key and
@@ -955,9 +955,9 @@
   const shortDay = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, month: "short", day: "numeric" });
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-  function formatIST(iso) {
+  function formatLocalTime(iso) {
     const d = new Date(iso);
-    return isNaN(d.getTime()) ? String(iso) : dtf.format(d) + " IST";
+    return isNaN(d.getTime()) ? String(iso) : dtf.format(d) + " " + TZ;
   }
   /** "3 minutes ago", "yesterday", or a date once it is older than a week. */
   function ago(iso) {
@@ -1336,7 +1336,7 @@
         rel.appendChild(el("span", "pill neutral mono", releases[releases.length - 1]));
         if (releases.length > 1) rel.appendChild(el("span", "muted", " +" + (releases.length - 1)));
       } else rel.appendChild(el("span", "muted", "—"));
-      const last = el("td", "num"); const w = el("span", "when", ago(issue.lastSeen)); w.title = formatIST(issue.lastSeen); last.appendChild(w);
+      const last = el("td", "num"); const w = el("span", "when", ago(issue.lastSeen)); w.title = formatLocalTime(issue.lastSeen); last.appendChild(w);
 
       const open = issue.fingerprint === selectedFingerprint;
       btn.setAttribute("aria-expanded", String(open));
@@ -1396,8 +1396,8 @@
     const fig = (k, v, title) => { const d = el("div"); d.appendChild(el("span", "k", k)); const s = el("span", "v", v); if (title) s.title = title; d.appendChild(s); figs.appendChild(d); };
     fig("Events", fmtNum(issue.count));
     fig("Users", issue.usersAffected > 0 ? fmtNum(issue.usersAffected) : "—");
-    fig("First seen", ago(issue.firstSeen), formatIST(issue.firstSeen));
-    fig("Last seen", ago(issue.lastSeen), formatIST(issue.lastSeen));
+    fig("First seen", ago(issue.firstSeen), formatLocalTime(issue.firstSeen));
+    fig("Last seen", ago(issue.lastSeen), formatLocalTime(issue.lastSeen));
     detail.appendChild(figs);
 
     // Filled in once /causes answers; stays hidden when this issue has no links either way.
@@ -1571,7 +1571,7 @@
   /**
    * Everything known about an issue as one Markdown document, for pasting into an AI coding agent
    * (or a ticket): what failed and how often, where, every example event with its full stack trace,
-   * and the failing request's own log lines with their fields. Times are UTC, with IST beside them.
+   * and the failing request's own log lines with their fields. Times are UTC, with local time beside them.
    */
   function buildIssueReport(state) {
     const i = state.issue;
@@ -1580,10 +1580,10 @@
       const f = String(text).includes("```") ? "~~~" : "```";
       return f + (lang || "") + "\n" + text + "\n" + f;
     };
-    const when = (iso) => iso + " (" + formatIST(iso) + ")";
+    const when = (iso) => iso + " (" + formatLocalTime(iso) + ")";
     const out = [];
     out.push("# Bug report: " + (t.type || "Error") + (t.message ? ": " + t.message : ""), "");
-    out.push("Exported from BugBuster on " + formatIST(new Date().toISOString()) + ". This error was captured in production by the BugBuster SDK; identical errors are grouped into this one issue.", "");
+    out.push("Exported from BugBuster on " + formatLocalTime(new Date().toISOString()) + ". This error was captured in production by the BugBuster SDK; identical errors are grouped into this one issue.", "");
 
     out.push("## Summary");
     out.push("- **Error type:** " + (t.type || "unknown"));
@@ -1674,7 +1674,7 @@
       const box = el("article", "event");
       const meta = el("div", "event-meta");
       meta.appendChild(el("span", "role", ROLE[ev.exemplarRole] || ev.exemplarRole));
-      const when = el("span", null, ago(ev.timestamp)); when.title = formatIST(ev.timestamp); meta.appendChild(when);
+      const when = el("span", null, ago(ev.timestamp)); when.title = formatLocalTime(ev.timestamp); meta.appendChild(when);
       if (ev.service) meta.appendChild(el("span", null, ev.service.name + " " + ev.service.version + ", " + ev.service.environment));
       box.appendChild(meta);
       if (ev.source) box.appendChild(el("div", "where", ev.source.file + ":" + ev.source.line + " in " + ev.source.function));
@@ -1973,14 +1973,14 @@
   }
 
   function logsSummary() {
-    if (logs.length === 0) return "Every line your services wrote, newest first. Times in IST.";
+    if (logs.length === 0) return "Every line your services wrote, newest first. Times in " + TZ + ".";
     const errors = logs.filter((l) => l.level === "error").length;
     const warns = logs.filter((l) => l.level === "warn").length;
     let t = plural(logs.length, "line") + " loaded, with " + plural(errors, "error") + " and " + plural(warns, "warning") + ".";
     if (logsNextCursor && !logsTrimmed) t += " Older lines are available below.";
     if (logsTrimmed) t += " The oldest lines were dropped while Live was on; turn it off to browse history.";
     if (tailGap) t += " Lines arrived faster than Live could fetch them, so some were skipped; turn Live off to browse them.";
-    return t + " Times in IST.";
+    return t + " Times in " + TZ + ".";
   }
 
   async function loadFacets() {
@@ -2110,7 +2110,7 @@
       row.tabIndex = 0;
       row.setAttribute("role", "button");
       row.setAttribute("aria-expanded", String(isOpen));
-      const time = el("span", "log-time", logTime(l.timestamp)); time.title = formatIST(l.timestamp);
+      const time = el("span", "log-time", logTime(l.timestamp)); time.title = formatLocalTime(l.timestamp);
       row.append(time, el("span", "log-level", l.level), el("span", "log-svc", l.service ? l.service.name : ""), el("span", "log-msg", l.message));
       const toggle = () => { openLogId = isOpen ? null : l.logId; renderLogs(); };
       row.addEventListener("click", toggle);
@@ -2128,7 +2128,7 @@
 
     const kv = el("div", "kv");
     const add = (k, v, mono) => { const c = el("div"); c.appendChild(el("div", "k", k)); c.appendChild(el("div", "v" + (mono ? " mono" : ""), v)); kv.appendChild(c); };
-    add("Time", formatIST(l.timestamp));
+    add("Time", formatLocalTime(l.timestamp));
     add("Service", l.service ? l.service.name : "—");
     add("Version", l.service ? l.service.version : "—");
     add("Environment", l.service ? l.service.environment : "—");
@@ -2734,7 +2734,7 @@
         name.appendChild(meta);
       }
       const seen = el("td", "col-seen", ago(h.lastSeen));
-      seen.title = formatIST(h.lastSeen);
+      seen.title = formatLocalTime(h.lastSeen);
       const cpu = el("td", "num", l.cpu ? fmtPct(l.cpu.usagePct.avg) : "—");
       if (l.cpu) {
         cpu.title = "Average over the minute; highest reading " + fmtPct(l.cpu.usagePct.max) + ", " + plural(l.cpu.cores, "core");
