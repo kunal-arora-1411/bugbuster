@@ -120,7 +120,8 @@ is the automated version of the walkthrough above; the step-by-step version is i
 
    Use **pnpm**, not `npm publish` — only pnpm rewrites the `workspace:^` dependencies between the
    packages into real version ranges. Each package rebuilds itself before publishing.
-3. Tag it: `git tag v0.3.0 && git push origin v0.3.0`.
+3. Tag it: `git tag v0.4.0 && git push origin v0.4.0`, then
+   `gh release create v0.4.0 --generate-notes`.
 
 The SDK and Agent report their own `package.json` version to the backend, so no other place needs
 updating.
@@ -132,8 +133,33 @@ growing. The backend accepts both old and new SDKs. It also follows one request 
 are W3C-style 32-hex ids instead of UUIDs. To upgrade a service with an AI coding agent, use
 [`docs/upgrade-to-0.3.md`](upgrade-to-0.3.md).
 
-**0.4.0:** issues know which other service's issue caused them
-([Which service caused it](node-sdk.md#which-service-caused-it-040)). Both new wire fields are optional, so
-any mix of old and new SDKs, Agents and backends keeps working; links appear once both sides of a
-call run 0.4.0. Synthetic `HandledHttpError`s (a 5xx nothing reported) now have a fixed stack, so
-each one starts a new issue once after the upgrade.
+**0.4.0:** upgrade every Agent. Agent 0.3.0 loses data when the backend is down long enough for its
+circuit breaker to open: it drops new batches and empties the disk spool. 0.4.0 keeps both.
+
+Any mix of old and new SDKs, Agents and backends keeps working, but upgrade the backend first: an
+older one ignores host metrics. Also new:
+
+- **Cause links.** Issues know which other service's issue caused them
+  ([Which service caused it](node-sdk.md#which-service-caused-it-040)). Links appear once both sides
+  of a call run 0.4.0.
+- **Grouped request logs**, with `logRequests: { group: true }`: counts and latency per route, and full
+  lines only for failed, slow and a few example requests
+  ([SDK README](../packages/sdk-node/README.md)).
+- **Host metrics.** The Agent reports CPU, memory and disk every minute, on by default.
+  `BUGBUSTER_AGENT_METRICS=off` turns it off ([Agent README](../packages/agent/README.md#host-metrics)).
+- **Agent protocol 2.** SDKs keep one connection to the Agent, which passes on the backend's sampling
+  and suppression.
+- **`shutdown()`** waits for a flush that is still sending, and until the Agent has read the last batch.
+
+Synthetic `HandledHttpError`s (a 5xx nothing reported) now have a fixed stack, so each one starts a
+new issue once after the upgrade.
+
+## Releasing the Python SDK
+
+Set the version in `sdks/python/src/bugbuster/_version.py`, merge, then push a matching tag:
+`git tag python-v0.3.0 && git push origin python-v0.3.0`. The
+[publish workflow](../.github/workflows/publish-python.yml) tests it and publishes it to PyPI.
+
+**0.3.0:** the SDK follows requests in FastAPI, Flask and Django once you add its middleware: errors
+and logs carry the request's trace, a 5xx nothing reported becomes an issue, and cause links work
+between Python and Node services. `log_requests` adds request logs.
