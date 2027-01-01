@@ -162,6 +162,7 @@ export function Nav() {
                 </li>
               );
             })}
+            <li className="nav-item"><a className="nav-link" href={links.demo}>Live demo</a></li>
             <li className="nav-item"><a className="nav-link" href={links.node}>Docs</a></li>
             <li className="nav-item"><a className="nav-link" href={links.repository}>GitHub</a></li>
             <li className="nav-item"><a className="nav-link" href={links.dashboard}>Sign in</a></li>

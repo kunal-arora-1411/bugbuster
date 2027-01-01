@@ -13,6 +13,8 @@ Open `http://localhost:3000`. Run `corepack pnpm lint` and `corepack pnpm build`
 
 - `src/app/page.tsx` — every section, top to bottom
 - `src/app/globals.css` — design tokens (colors, fonts) at the top, then one block per section
+- `src/app/demo/route.ts` — the live demo at `/demo`: the real dashboard from `packages/dashboard`,
+  with `src/demo/browser-backend.js` answering its requests in the browser from recorded sample data
 - `src/components/` — header, carousel, install tabs, CTA button, image wrapper
 
 ## Artwork

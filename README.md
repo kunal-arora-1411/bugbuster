@@ -10,6 +10,8 @@ issue, before they leave your app.**
 
 ![The BugBuster dashboard: 50,000 payment errors in one issue, then a failing checkout traced to a database timeout two services away, with that request's logs](docs/images/demo.gif)
 
+**[Try the live demo](https://bugbuster.app/demo)**: the real dashboard with sample data, in your browser. Nothing to install.
+
 - **Folds error storms in the SDK.** Repeats become one issue with an exact count and a few full
   examples, so an outage doesn't flood your network or your database.
 - **Finds the service that failed first.** Symptoms in other services say what caused them.

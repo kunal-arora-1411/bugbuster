@@ -947,7 +947,7 @@
     return body;
   }
 
-  const nf = new Intl.NumberFormat("en-IN");
+  const nf = new Intl.NumberFormat("en");
   const fmtNum = (n) => (typeof n === "number" ? nf.format(n) : "—");
   const dtf = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
   const tf = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
