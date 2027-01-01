@@ -120,8 +120,8 @@ is the automated version of the walkthrough above; the step-by-step version is i
 
    Use **pnpm**, not `npm publish` — only pnpm rewrites the `workspace:^` dependencies between the
    packages into real version ranges. Each package rebuilds itself before publishing.
-3. Tag it: `git tag v0.4.0 && git push origin v0.4.0`, then
-   `gh release create v0.4.0 --generate-notes`.
+3. Tag it: `git tag v0.4.1 && git push origin v0.4.1`, then
+   `gh release create v0.4.1 --generate-notes`.
 
 The SDK and Agent report their own `package.json` version to the backend, so no other place needs
 updating.
@@ -132,6 +132,13 @@ growing. The backend accepts both old and new SDKs. It also follows one request 
 ([One request across several services](node-sdk.md#one-request-across-several-services)), and new trace ids
 are W3C-style 32-hex ids instead of UUIDs. To upgrade a service with an AI coding agent, use
 [`docs/upgrade-to-0.3.md`](upgrade-to-0.3.md).
+
+**0.4.1:** nothing to change when upgrading, and any mix with 0.4.0 works.
+
+- The `release` given to `init()` is now recorded on issues. Before, only a `release` passed with a
+  single error was.
+- Uses zod 4, which clears the high-severity warning `npm install` showed
+  ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)).
 
 **0.4.0:** upgrade every Agent. Agent 0.3.0 loses data when the backend is down long enough for its
 circuit breaker to open: it drops new batches and empties the disk spool. 0.4.0 keeps both.

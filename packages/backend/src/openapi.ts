@@ -1,4 +1,4 @@
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import {
   BugBusterEventSchema,
   EnvelopeItemSchema,
@@ -24,11 +24,14 @@ import {
  */
 
 /** zod → JSON Schema (2020-12-compatible, which is what OpenAPI 3.1 uses), inlined, no `$schema`. */
-function schemaOf(schema: Parameters<typeof zodToJsonSchema>[0]): Record<string, unknown> {
-  const { $schema: _ignored, ...rest } = zodToJsonSchema(schema, {
-    target: "jsonSchema7",
-    $refStrategy: "none",
-  }) as Record<string, unknown>;
+function schemaOf(schema: z.ZodType): Record<string, unknown> {
+  const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, {
+    io: "input",
+    reused: "inline",
+    override: ({ jsonSchema }) => {
+      if (jsonSchema.properties) jsonSchema.additionalProperties = false;
+    },
+  });
   return rest;
 }
 
