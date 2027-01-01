@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BrevoMailer } from "../../src/alerts/brevo.js";
+import { renderAlertEmail } from "../../src/alerts/email.js";
 import { parseAlertsConfig, parseCronSecret } from "../../src/env.js";
 
 const EMAIL = { subject: "New error", html: "<p>hi</p>", text: "hi" };
@@ -56,6 +57,38 @@ describe("BrevoMailer", () => {
       EMAIL,
     );
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("renderAlertEmail", () => {
+  const render = (firstSeen: string) =>
+    renderAlertEmail({
+      orgName: "Acme",
+      issues: [
+        {
+          fingerprint: "Error:GET:/orders",
+          services: ["api"],
+          environments: ["production"],
+          count: 3,
+          firstSeen,
+          stack: [],
+        },
+      ],
+      more: 0,
+    });
+
+  it("shows times in UTC and says so, whatever offset they came with", () => {
+    for (const firstSeen of ["2027-01-01T12:50:00Z", "2027-01-01T18:20:00+05:30"]) {
+      const { html, text } = render(firstSeen);
+      for (const body of [html, text]) {
+        expect(body).toContain("first seen 1 Jan, 12:50 UTC");
+        expect(body).not.toMatch(/\bIST\b/);
+      }
+    }
+  });
+
+  it("writes midnight as 00, on the UTC date", () => {
+    expect(render("2026-12-31T00:05:00Z").text).toContain("first seen 31 Dec, 00:05 UTC");
   });
 });
 
