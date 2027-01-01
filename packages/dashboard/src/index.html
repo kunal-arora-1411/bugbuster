@@ -1327,7 +1327,9 @@
         svc.title = services.join(", ");
       } else svc.appendChild(el("span", "muted", "—"));
       const count = el("td", "num"); count.appendChild(el("span", "fig", fmtNum(issue.count)));
-      const users = el("td", "num col-users"); users.appendChild(el("span", "fig", fmtNum(issue.usersAffected)));
+      const users = el("td", "num col-users");
+      if (issue.usersAffected > 0) users.appendChild(el("span", "fig", fmtNum(issue.usersAffected)));
+      else users.appendChild(el("span", "muted", "—"));
       const rel = el("td", "col-release");
       const releases = issue.releases || [];
       if (releases.length) {
@@ -1393,7 +1395,7 @@
     const figs = el("div", "figures");
     const fig = (k, v, title) => { const d = el("div"); d.appendChild(el("span", "k", k)); const s = el("span", "v", v); if (title) s.title = title; d.appendChild(s); figs.appendChild(d); };
     fig("Events", fmtNum(issue.count));
-    fig("Users", fmtNum(issue.usersAffected));
+    fig("Users", issue.usersAffected > 0 ? fmtNum(issue.usersAffected) : "—");
     fig("First seen", ago(issue.firstSeen), formatLocalTime(issue.firstSeen));
     fig("Last seen", ago(issue.lastSeen), formatLocalTime(issue.lastSeen));
     detail.appendChild(figs);
@@ -1404,16 +1406,18 @@
     detail.appendChild(causeBlock);
 
     const dur = issue.duration || { p50: 0, p95: 0, p99: 0 };
-    const durBlock = el("section", "block");
-    const dh = el("h3", null, "Request duration");
-    dh.appendChild(el("span", "muted", "milliseconds"));
-    durBlock.appendChild(dh);
-    const pcts = el("div", "pcts");
-    for (const [k, v] of [["Median", dur.p50], ["95th percentile", dur.p95], ["99th percentile", dur.p99]]) {
-      const d = el("div"); d.appendChild(el("div", "k", k)); d.appendChild(el("div", "v", fmtNum(v))); pcts.appendChild(d);
+    if (dur.p50 || dur.p95 || dur.p99) {
+      const durBlock = el("section", "block");
+      const dh = el("h3", null, "Request duration");
+      dh.appendChild(el("span", "muted", "milliseconds"));
+      durBlock.appendChild(dh);
+      const pcts = el("div", "pcts");
+      for (const [k, v] of [["Median", dur.p50], ["95th percentile", dur.p95], ["99th percentile", dur.p99]]) {
+        const d = el("div"); d.appendChild(el("div", "k", k)); d.appendChild(el("div", "v", fmtNum(v))); pcts.appendChild(d);
+      }
+      durBlock.appendChild(pcts);
+      detail.appendChild(durBlock);
     }
-    durBlock.appendChild(pcts);
-    detail.appendChild(durBlock);
 
     // Filled in once the backend answers; stays hidden when no host reported in the issue's window.
     const hostsBlock = el("section", "block");

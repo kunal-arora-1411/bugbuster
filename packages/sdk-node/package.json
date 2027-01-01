@@ -1,6 +1,6 @@
 {
   "name": "@bugbusterhq/sdk-node",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The BugBuster instrumentation SDK — hot-path capture, client-side fingerprinting and folding, UDS/HTTP transport, and framework auto-instrumentation.",
   "license": "MIT",
   "publishConfig": {
