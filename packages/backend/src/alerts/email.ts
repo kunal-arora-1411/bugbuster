@@ -31,8 +31,9 @@ export interface AlertEmailInput {
 }
 
 const MAX_SUBJECT_CHARS = 140;
-const istFormat = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
+// An email cannot know its reader's time zone, so every time in it is UTC.
+const utcFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
   day: "numeric",
   month: "short",
   hour: "2-digit",
@@ -55,7 +56,7 @@ function clip(s: string, max: number): string {
 
 function when(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : istFormat.format(d) + " IST";
+  return Number.isNaN(d.getTime()) ? iso : utcFormat.format(d) + " UTC";
 }
 
 function headline(i: AlertIssue): string {
